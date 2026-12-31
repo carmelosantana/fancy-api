@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BowTie } from "@/components/ui/BowTie";
 import { LogoutButton } from "@/components/ui/LogoutButton";
+import { isDesktop } from "@/lib/desktop";
 
 export function Logo() {
   return (
@@ -32,7 +33,7 @@ export function AdminNav({ current }: { current?: (typeof PLACES)[number]["name"
               {label}
             </Link>
           ))}
-          <LogoutButton />
+          {!isDesktop() && <LogoutButton />}
           <Link href="/admin/new" className="btn-primary">
             New API
           </Link>

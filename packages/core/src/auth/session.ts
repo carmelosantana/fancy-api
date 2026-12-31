@@ -16,10 +16,10 @@ function sessionId(token: string, password: string): string {
   return createHmac("sha256", token).update(password, "utf8").digest("hex");
 }
 
-export async function createSession(db: Db, password: string): Promise<{ token: string; expiresAt: number }> {
+export async function createSession(db: Db, password: string, ttlMs = SESSION_TTL_MS): Promise<{ token: string; expiresAt: number }> {
   const token = randomBytes(32).toString("base64url");
   const now = Date.now();
-  const expiresAt = now + SESSION_TTL_MS;
+  const expiresAt = now + ttlMs;
   await db.$client.batch(
     [
       { sql: "DELETE FROM admin_sessions WHERE expires_at <= ?", args: [now] },

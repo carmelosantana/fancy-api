@@ -12,7 +12,7 @@ import {
 } from "@app/core";
 import { bearerPrincipal, requestPrincipal } from "./auth";
 import { db } from "./db";
-import { assertNotForeignOrigin } from "./requestOrigin";
+import { assertNotForeignOrigin, assertOwnAddress } from "./requestOrigin";
 
 /**
  * Every route handler is built by one of the wrappers here. Each decides who
@@ -45,6 +45,7 @@ function errorResponse(error: unknown, headers: Record<string, string>): Respons
 export function openRoute<P>(handler: (request: Request, params: P) => Promise<Response>): Handler<P> {
   return async (request, { params }) => {
     try {
+      assertOwnAddress(request);
       // Next resolves `params` to undefined on routes without a dynamic segment.
       const response = await handler(request, ((await params) ?? {}) as P);
       response.headers.set("Cache-Control", PRIVATE["Cache-Control"]);
@@ -89,6 +90,7 @@ export function publicRoute<P extends { api: string }>(
   return async (request, context) => {
     let headers: Record<string, string> = PRIVATE;
     try {
+      assertOwnAddress(request);
       const params = await context.params;
       const database = await db();
       const api = await authorizeRead(database, await requestPrincipal(request), params.api);

@@ -1,0 +1,6 @@
+{
+  "bundle": {
+    "targets": ["deb", "appimage"],
+    "resources": { "../build/server/": "server/", "../build/LICENSES.txt": "LICENSES.txt", "../build/fancy-server": "fancy-server" }
+  }
+}

@@ -1,0 +1,83 @@
+/* The colors of the web app: apps/web/app/globals.css. */
+:root {
+  color-scheme: light dark;
+  --canvas: rgb(226 236 208);
+  --ink: rgb(13 43 32);
+  --signal: rgb(255 111 159);
+  --rule: rgb(13 43 32);
+  --card: rgb(249 252 240);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: rgb(10 29 22);
+    --ink: rgb(242 250 230);
+    --signal: rgb(255 126 170);
+    --rule: rgb(4 16 11);
+    --card: rgb(18 43 32);
+  }
+}
+
+body {
+  box-sizing: border-box;
+  min-height: 100vh;
+  margin: 0;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-align: center;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 30rem;
+}
+
+/* Without a known id, the last part shows: "Starting Fancy". */
+main,
+main:target ~ main {
+  display: none;
+}
+
+main:target,
+main:last-child {
+  display: block;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: -0.03em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+a {
+  padding: 0.6rem 1.1rem;
+  border: 2px solid var(--rule);
+  border-radius: 0.75rem;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a.main {
+  background: var(--signal);
+  color: rgb(13 43 32);
+}
+
+a:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}

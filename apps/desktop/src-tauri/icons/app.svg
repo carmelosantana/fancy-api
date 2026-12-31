@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs><clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath></defs>
+<g clip-path="url(#tile)">
+<rect x="100" y="100" width="824" height="824" fill="#e2ecd0"/>
+<g fill="#8fb268" fill-opacity=".34">
+<rect x="100" y="100" width="103" height="824"/><rect x="306" y="100" width="103" height="824"/><rect x="512" y="100" width="103" height="824"/><rect x="718" y="100" width="103" height="824"/>
+<rect x="100" y="100" width="824" height="103"/><rect x="100" y="306" width="824" height="103"/><rect x="100" y="512" width="824" height="103"/><rect x="100" y="718" width="824" height="103"/>
+</g></g>
+<g transform="translate(182 181.5) scale(20.65)" stroke="#0d2b20" stroke-width="1.5" stroke-linejoin="round" paint-order="stroke"><path fill="#e63d7a" d="M1 6q9 0 13 7v6q-4 7-13 7 2-10 0-20zM31 6q-9 0-13 7v6q4 7 13 7-2-10 0-20z"/>
+<path fill="#12805a" d="M1.9 12.5q7-.5 12.1 2v3q-5.1 2.5-12.1 2zM30.1 12.5q-7-.5-12.1 2v3q5.1 2.5 12.1 2z"/>
+<rect x="12.5" y="10.5" width="7" height="11" rx="2" fill="#f6c637"/></g>
+</svg>

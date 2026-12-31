@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { ADMIN, createApi, ensureSchema, getDb, issueToken, setVisibility, type Db } from "@app/core";
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
@@ -284,4 +284,41 @@ test("every route handler is built by a wrapper that authenticates and contains 
     }
     if (/openRoute/.test(source)) expect(file).toMatch(/%5Fmanage\/(login|logout)\/route\.ts$/);
   }
+});
+
+describe("in the desktop app", () => {
+  const own = "127.0.0.1:32629";
+  const from = (host: string) => ({ "sec-fetch-site": "same-origin", host });
+
+  beforeEach(() => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("FANCY_DESKTOP", "1");
+    vi.stubEnv("PORT", "32629");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
+
+  test("the session cookie works without HTTPS, which app windows insist on for Secure cookies", async () => {
+    const cookie = (await login(PASSWORD, from(own))).headers.get("set-cookie")!;
+    expect(cookie).toMatch(/^fancy_session=/);
+    expect(cookie).toContain("HttpOnly; SameSite=Lax");
+    expect(cookie).not.toContain("Secure");
+  });
+
+  test("the session lasts as long as the app is likely to run", async () => {
+    const cookie = (await login(PASSWORD, from(own))).headers.get("set-cookie")!.split(";")[0]!;
+    vi.useFakeTimers({ now: Date.now() + 30 * 24 * 60 * 60 * 1000, toFake: ["Date"] });
+    expect((await call("list_apis", { headers: { ...from(own), cookie }, body: {} })).status).toBe(200);
+  });
+
+  test("only its own address is answered, so no website can point a domain at it", async () => {
+    expect((await list("open", { headers: { host: own } })).status).toBe(200);
+    expect((await list("open", { headers: { host: "localhost:32629" } })).status).toBe(200);
+    for (const host of ["evil.example:32629", "127.0.0.1:80", "127.0.0.1"]) {
+      expect((await list("open", { headers: { host } })).status).toBe(403);
+      expect((await login(PASSWORD, from(host))).status).toBe(403);
+    }
+  });
 });

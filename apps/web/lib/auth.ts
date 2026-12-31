@@ -13,9 +13,14 @@ import {
   type Principal,
 } from "@app/core";
 import { db } from "./db";
+import { isDesktop } from "./desktop";
 import { assertSameOrigin, clientKey } from "./requestOrigin";
 
-const secure = process.env.NODE_ENV === "production";
+/** App windows drop Secure cookies on a loopback address, so the desktop app does without. Nothing leaves the computer there. */
+const secure = process.env.NODE_ENV === "production" && !isDesktop();
+
+/** The desktop app has a new password at each start, which ends its sessions, and nobody to ask for it in between. */
+const sessionTtlMs = () => (isDesktop() ? 365 * SESSION_TTL_MS : SESSION_TTL_MS);
 
 /** The `__Host-` prefix makes browsers insist on Secure, this exact host, and path `/`. */
 export const SESSION_COOKIE = secure ? "__Host-fancy_session" : "fancy_session";
@@ -80,8 +85,8 @@ export async function signIn(request: Request, password: string): Promise<string
   spend(limiters().signIn, client);
   if (!passwordMatches(password, admin.password)) throw new FancyError("unauthorized", "Wrong password");
   limiters().signIn.refund(client);
-  const { token } = await createSession(await db(), admin.password);
-  return cookie(token, SESSION_TTL_MS / 1000);
+  const { token } = await createSession(await db(), admin.password, sessionTtlMs());
+  return cookie(token, sessionTtlMs() / 1000);
 }
 
 /** Ends the session on the server and returns the cookie that clears it. */

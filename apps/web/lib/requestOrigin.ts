@@ -1,4 +1,5 @@
 import { FancyError } from "@app/core";
+import { isDesktop } from "./desktop";
 
 /** How many reverse proxies in front of Fancy append to X-Forwarded-For. 0 means the header is ignored. */
 function trustedProxyHops(): number {
@@ -42,4 +43,14 @@ export function assertNotForeignOrigin(request: Request): void {
   if (origin !== null && !originMatchesHost(request, origin)) {
     throw new FancyError("forbidden", "Cross-site request refused");
   }
+}
+
+/**
+ * The desktop app answers only to its own loopback address. Otherwise a website
+ * could point a domain at this computer and call Fancy as if it were its own server.
+ */
+export function assertOwnAddress(request: Request): void {
+  if (!isDesktop()) return;
+  const own = ["127.0.0.1", "localhost"].map((name) => `${name}:${process.env.PORT}`);
+  if (!own.includes(request.headers.get("host") ?? "")) throw new FancyError("forbidden", "Unknown address");
 }
