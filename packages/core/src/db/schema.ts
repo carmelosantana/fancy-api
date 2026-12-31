@@ -1,13 +1,16 @@
-import { sqliteTable, integer, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
+/**
+ * Typed view of the current tables. `migrate.ts` owns the DDL. The legacy
+ * `apis.read_key`, `apis.write_token_hash` and `request_log` still exist in
+ * upgraded databases but nothing reads or writes them, so they are absent here.
+ */
 export const apis = sqliteTable("apis", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   description: text("description"),
-  config: text("config").notNull().default("{}"),
-  readKey: text("read_key"),
-  writeTokenHash: text("write_token_hash"),
+  visibility: text("visibility", { enum: ["private", "public"] }).notNull().default("private"),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
@@ -25,9 +28,7 @@ export const collections = sqliteTable(
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
-  (table) => ({
-    apiIdSlugIdx: uniqueIndex("collections_api_id_slug_idx").on(table.apiId, table.slug),
-  }),
+  (table) => [uniqueIndex("collections_api_id_slug_idx").on(table.apiId, table.slug)],
 );
 
 export const records = sqliteTable("records", {
@@ -41,11 +42,43 @@ export const records = sqliteTable("records", {
   updatedAt: integer("updated_at").notNull(),
 });
 
-export const requestLog = sqliteTable("request_log", {
+export const accessTokens = sqliteTable("access_tokens", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  apiId: integer("api_id"),
-  ts: integer("ts").notNull(),
-  method: text("method").notNull(),
-  path: text("path").notNull(),
-  status: integer("status").notNull(),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  /** First characters of the token, so a person can tell tokens apart. */
+  hint: text("hint").notNull(),
+  scopes: text("scopes").notNull(),
+  /** JSON array of api ids, or null for every API including future ones. */
+  apiIds: text("api_ids"),
+  createdAt: integer("created_at").notNull(),
+  expiresAt: integer("expires_at"),
+  lastUsedAt: integer("last_used_at"),
+  revokedAt: integer("revoked_at"),
 });
+
+export const adminSessions = sqliteTable("admin_sessions", {
+  id: text("id").primaryKey(),
+  createdAt: integer("created_at").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});
+
+export const auditLog = sqliteTable("audit_log", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  ts: integer("ts").notNull(),
+  actor: text("actor").notNull(),
+  tokenId: integer("token_id"),
+  action: text("action").notNull(),
+  target: text("target").notNull(),
+  detail: text("detail"),
+});
+
+export const requestCounts = sqliteTable(
+  "request_counts",
+  {
+    apiId: integer("api_id").notNull(),
+    day: text("day").notNull(),
+    count: integer("count").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.apiId, table.day] })],
+);

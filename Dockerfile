@@ -7,8 +7,7 @@
 # etc.), so a musl base (node:22-alpine) would technically also resolve a
 # matching binary — but slim was verified end-to-end (build, standalone
 # server boot, DB read/write) during development of this image, so it's the
-# one we ship. See .superpowers/sdd/task-15-report.md for the alpine
-# comparison notes.
+# one we ship.
 #
 # Three stages:
 #   base   - Node + pnpm, shared by build and runner
@@ -21,7 +20,8 @@
 FROM node:22-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@11.9.0 --activate
+# corepack fetches the pnpm version pinned, with its hash, in package.json.
+RUN corepack enable
 
 # ---------------------------------------------------------------------------
 FROM base AS build
@@ -61,11 +61,10 @@ WORKDIR /app
 # `.next/standalone` is a self-contained server bundle: only the
 # node_modules actually reachable from the traced dependency graph
 # (see next.config.ts `output: "standalone"` / `outputFileTracingRoot`).
-# Static assets and public files are excluded from the trace by design and
-# must be copied in separately.
+# Static assets are excluded from the trace by design and must be copied in
+# separately.
 COPY --from=build --chown=fancy:fancy /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=fancy:fancy /repo/apps/web/.next/static ./apps/web/.next/static
-COPY --from=build --chown=fancy:fancy /repo/apps/web/public ./apps/web/public
 COPY --from=build --chown=fancy:fancy /repo/dist/seed.cjs ./apps/web/seed.cjs
 
 COPY --chown=fancy:fancy docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

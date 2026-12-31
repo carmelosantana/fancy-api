@@ -1,13 +1,9 @@
+import { ADMIN } from "./auth/principal";
 import type { Db } from "./db/client";
-import { deleteApi, getApiBySlug } from "./repo/apis";
-import { ingest } from "./ingest/pipeline";
+import { importApi, setVisibility } from "./service";
+import { getApiBySlug } from "./store/apis";
 
-/**
- * The "Hello Tony" demo API: a small, fun quotes collection used by the
- * landing page's live-demo widget (`/api/hello-tony/quotes/random`) and by
- * the Playwright suite as a stable fixture. Real (or real-ish) quotes,
- * varied authors/years/topics — nothing copyrighted at length.
- */
+/** The demo API: short public quotes, used by the README and the end-to-end tests. */
 const QUOTES: { author: string; text: string; year: number; topic: string }[] = [
   {
     author: "Winston Churchill",
@@ -143,42 +139,35 @@ const QUOTES: { author: string; text: string; year: number; topic: string }[] = 
   },
 ];
 
-export interface SeedResult {
-  apiId: number;
-  inserted: number;
-}
+const SLUG = "hello-tony";
 
-/**
- * Seed the `hello-tony` demo API (a `quotes` collection: author/text/year/topic).
- *
- * Idempotent by default: if `hello-tony` already exists, this is a no-op and
- * returns its existing `apiId` with `inserted: 0`. Pass `{ overwrite: true }`
- * to drop and recreate it (used by `SEED_OVERWRITE=1` in `scripts/seed.ts`).
- */
-export async function seedHelloTony(db: Db, opts?: { overwrite?: boolean }): Promise<SeedResult> {
-  const existing = await getApiBySlug(db, "hello-tony");
-  if (existing) {
-    if (!opts?.overwrite) {
-      return { apiId: existing.id, inserted: 0 };
-    }
-    await deleteApi(db, "hello-tony");
-  }
+/** Adds the public demo API and returns how many quotes it wrote: none if it is already there. */
+export async function seedHelloTony(db: Db, options: { overwrite?: boolean } = {}): Promise<number> {
+  const existing = await getApiBySlug(db, SLUG);
+  if (existing && !options.overwrite) return 0;
 
-  const rows = QUOTES.map((q) => ({
-    author: q.author,
-    text: q.text,
-    year: String(q.year),
-    topic: q.topic,
-  }));
-
-  const result = await ingest(db, {
-    apiSlug: "hello-tony",
-    apiName: "Hello Tony",
-    description: "A pocket-sized quote API — fun, real-ish motivational quips for the demo.",
-    collectionSlug: "quotes",
-    collectionName: "Quotes",
-    rows,
+  const caller = { db, principal: ADMIN };
+  const { records } = await importApi(caller, {
+    overwrite: true,
+    spec: {
+      slug: SLUG,
+      name: "Hello Tony",
+      description: "A pocket-sized quote API for the demo.",
+      collections: [
+        {
+          slug: "quotes",
+          name: "Quotes",
+          schema: [
+            { name: "author", type: "string" },
+            { name: "text", type: "string" },
+            { name: "year", type: "number" },
+            { name: "topic", type: "string" },
+          ],
+          records: QUOTES,
+        },
+      ],
+    },
   });
-
-  return { apiId: result.apiId, inserted: result.inserted };
+  if (!existing) await setVisibility(caller, { api: SLUG, visibility: "public" });
+  return records;
 }

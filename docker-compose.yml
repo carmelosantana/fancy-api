@@ -12,10 +12,10 @@ services:
     expose:
       - "3000"
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-3000}:3000"
     environment:
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me}
-      SESSION_SECRET: ${SESSION_SECRET:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env, at least 12 characters}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-0}
       DATABASE_PATH: /data/app.db
       SEED_ON_START: ${SEED_ON_START:-1}
     volumes:

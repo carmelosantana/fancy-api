@@ -3,7 +3,6 @@ packages:
   - "apps/*"
 allowBuilds:
   esbuild: true
-  sharp: true
 
 # Quarantine newly published versions (24h) — a poisoned release is usually pulled within hours.
 minimumReleaseAge: 1440
@@ -17,3 +16,9 @@ blockExoticSubdeps: true
 minimumReleaseAgeExclude:
   - postcss@8.5.10 || 8.5.12 || 8.5.18 || 8.5.23
   - '@modelcontextprotocol/sdk@1.31.0 || 1.32.0'
+
+overrides:
+  # The image optimizer is disabled in next.config.ts, so its native decoder is not installed.
+  "next>sharp": "-"
+  # Next pins postcss 8.4.31, which has known file-read advisories.
+  "next>postcss": "^8.5.23"

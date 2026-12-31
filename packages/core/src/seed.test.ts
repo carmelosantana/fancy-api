@@ -1,8 +1,10 @@
 import { expect, test } from "vitest";
-import { getDb, ensureSchema } from "./db/client";
-import { getApiBySlug, getCollection } from "./repo/apis";
-import { listRecords } from "./repo/records";
+import { ADMIN } from "./auth/principal";
+import { getDb } from "./db/client";
+import { ensureSchema } from "./db/migrate";
 import { seedHelloTony } from "./seed";
+import { authorizeRead, queryRecords } from "./service";
+import { countRequest, readRequestStats } from "./store/requests";
 
 async function freshDb() {
   const db = getDb(":memory:");
@@ -10,44 +12,25 @@ async function freshDb() {
   return db;
 }
 
-test("seedHelloTony creates a queryable quotes collection", async () => {
+test("seeds a public demo once, and again only on request", async () => {
   const db = await freshDb();
+  const quotes = () => queryRecords({ db, principal: ADMIN }, { api: "hello-tony", collection: "quotes", limit: 100 });
 
-  const result = await seedHelloTony(db);
-  expect(result.inserted).toBeGreaterThan(15);
+  expect(await seedHelloTony(db)).toBe(22);
+  expect((await authorizeRead(db, null, "hello-tony")).name).toBe("Hello Tony");
+  expect((await quotes()).data[0]).toMatchObject({ author: "Winston Churchill", year: 1941 });
 
-  const api = await getApiBySlug(db, "hello-tony");
-  expect(api).not.toBeNull();
-  expect(api?.name).toBe("Hello Tony");
-
-  const collection = await getCollection(db, api!.id, "quotes");
-  expect(collection).not.toBeNull();
-  const fieldNames = collection!.schema.map((c) => c.name).sort();
-  expect(fieldNames).toEqual(["author", "text", "topic", "year"]);
-
-  const { data, total } = await listRecords(db, collection!.id, { limit: 100, offset: 0 });
-  expect(total).toBeGreaterThan(15);
-  expect(data.length).toBe(total);
-  for (const row of data) {
-    expect(typeof row.author).toBe("string");
-    expect(typeof row.text).toBe("string");
-    expect(typeof row.year).toBe("number");
-    expect(typeof row.topic).toBe("string");
-  }
+  expect(await seedHelloTony(db)).toBe(0);
+  expect(await seedHelloTony(db, { overwrite: true })).toBe(22);
+  expect((await quotes()).total).toBe(22);
 });
 
-test("seedHelloTony is idempotent (no-op on second call)", async () => {
+test("requests are counted per UTC day", async () => {
   const db = await freshDb();
-
-  const first = await seedHelloTony(db);
-  const api = await getApiBySlug(db, "hello-tony");
-  const collection = await getCollection(db, api!.id, "quotes");
-  const before = await listRecords(db, collection!.id, { limit: 200, offset: 0 });
-
-  const second = await seedHelloTony(db);
-  const after = await listRecords(db, collection!.id, { limit: 200, offset: 0 });
-
-  expect(second.apiId).toBe(first.apiId);
-  expect(second.inserted).toBe(0);
-  expect(after.total).toBe(before.total);
+  const noon = Date.UTC(2026, 0, 2, 12);
+  for (const at of [noon, noon + 1, noon + 86_400_000]) await countRequest(db, 5, at);
+  expect(await readRequestStats(db, 5)).toEqual({
+    total: 3,
+    byDay: [{ date: "2026-01-02", count: 2 }, { date: "2026-01-03", count: 1 }],
+  });
 });

@@ -40,7 +40,7 @@ export function CopyButton({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-xs font-medium text-white/80 transition hover:bg-white/10 hover:text-white active:scale-95 ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border border-rule bg-wash px-2.5 py-1 font-mono text-xs font-medium text-ink transition hover:bg-wash hover:text-ink active:scale-95 ${className}`}
     >
       {copied ? (
         <>

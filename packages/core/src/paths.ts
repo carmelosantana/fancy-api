@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
 /**
@@ -61,15 +61,14 @@ const REMOTE_URL_RE = /^(libsql|https?|wss?):\/\//;
 
 /**
  * Resolve the DB connection config shared by the web app and the seed
- * script: either a **remote** libsql database (Vercel / any ephemeral-FS
- * host) or the existing **local file** (localhost + Docker).
+ * script: either a **remote** libsql database or the existing **local file** (localhost + Docker).
  *
  * Precedence:
  *  - `DATABASE_URL` set and remote-shaped (`libsql://`, `http(s)://`,
  *    `ws(s)://`) → remote mode: `{ url: DATABASE_URL, authToken:
  *    DATABASE_AUTH_TOKEN }`. This is how you point Fancy at a self-hosted
  *    `sqld` (or Turso) instance — see `docker-compose.sqld.yml` and the
- *    README's "Deploy on Vercel" section.
+ *    README's "Remote database" section.
  *  - Otherwise → local file mode, unchanged: `{ url: resolveDbUrl(startDir) }`.
  *
  * `DATABASE_PATH` and `DATABASE_URL` are mutually exclusive in practice: set
@@ -85,17 +84,13 @@ export function resolveDbConfig(startDir?: string): { url: string; authToken?: s
 }
 
 /**
- * Create the parent directory of a `file:` DB URL if it doesn't exist yet
- * (sqlite/libsql won't create it for you). No-op for `:memory:` or non-file
- * URLs. Shared by the web app and the seed script — both call this right
- * after `resolveDbUrl()`.
+ * Creates the database file and its directory if they do not exist yet,
+ * readable by their owner only. Existing files keep their permissions.
+ * No-op for remote and in-memory databases.
  */
 export function ensureDbDir(url: string): void {
-  if (!url.startsWith("file:")) return;
-  const path = url.slice("file:".length);
-  if (path === ":memory:" || path === "") return;
-  const dir = dirname(path);
-  if (dir && dir !== "." && !existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
-  }
+  const path = url.startsWith("file:") ? url.slice("file:".length) : "";
+  if (path === "" || path === ":memory:") return;
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  closeSync(openSync(path, "a", 0o600));
 }

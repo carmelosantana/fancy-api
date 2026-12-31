@@ -1,19 +1,17 @@
-# Self-hosted libsql server (`sqld`) — the remote database for Fancy's
-# "Vercel / ephemeral-FS" deploy mode. Run this on a small VPS (or any
-# always-on Docker host); it's a single lightweight process, not a cluster.
+# Self-hosted libsql server (`sqld`), for running Fancy with a remote
+# database. Run this on a small VPS (or any always-on Docker host); it's a single lightweight process, not a cluster.
 #
 # Quick start:
 #   docker compose -f docker-compose.sqld.yml up -d
 #
-# Then point Fancy at it (see README's "Deploy on Vercel" section):
-#   DATABASE_URL=http://<this-host>:8899          (dev, no auth — see below)
+# Then point Fancy at it (see README's "Remote database" section):
+#   DATABASE_URL=http://127.0.0.1:8899             (same machine, no auth)
 #   DATABASE_URL=libsql://<this-host>              (behind HTTPS + a token)
 #
-# This file runs sqld in its default **no-auth dev mode** — fine for a
-# private network, a quick local test, or while you're wiring things up.
-# Before exposing it on the public internet, enable the JWT auth below and
-# put it behind a TLS-terminating reverse proxy (Caddy/Traefik/nginx) so the
-# client can use `libsql://` (TLS) instead of `http://`.
+# This file runs sqld in its default **no-auth dev mode**, reachable from this
+# machine only. Before using it from anywhere else, enable the JWT auth below
+# and put it behind a TLS-terminating reverse proxy (Caddy/Traefik/nginx) so
+# the client can use `libsql://` (TLS) instead of `http://`.
 #
 # The actual sqlite file sqld manages lives at `/var/lib/sqld/iku.db` inside
 # the container (its default `--db-path`, relative to its `/var/lib/sqld`
@@ -25,11 +23,12 @@ services:
   sqld:
     image: ghcr.io/tursodatabase/libsql-server:latest
     container_name: fancy-sqld
-    # Host port to publish sqld's HTTP API on. Using 8899 here (not the
-    # image's internal default of 8080) since 8080 is already in use on
-    # this box for other services — change freely, it's just the host side.
+    # Published on this machine only, because sqld runs without auth until
+    # SQLD_AUTH_JWT_KEY is set: anyone who can reach the port can read and
+    # rewrite everything, including access tokens. Let a TLS reverse proxy on
+    # this host reach it, and turn on JWT auth, before exposing it.
     ports:
-      - "${SQLD_PORT:-8899}:8080"
+      - "127.0.0.1:${SQLD_PORT:-8899}:8080"
     environment:
       SQLD_NODE: primary
       # --- Production auth (uncomment to require a JWT on every request) ---

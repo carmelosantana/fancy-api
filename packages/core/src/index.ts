@@ -1,45 +1,24 @@
-export const version = "0.1.0";
-
-export * from "./paths";
-export * from "./db/schema";
-export * from "./db/client";
-export * from "./ingest/infer";
-export * from "./ingest/parse";
-export * from "./query/params";
-export * from "./query/build";
-export * from "./auth/token";
-export * from "./repo/apis";
-export * from "./repo/records";
-export * from "./repo/stats";
-export * from "./ingest/pipeline";
-export * from "./spec/types";
-export * from "./spec/export";
-export * from "./spec/import";
-export * from "./spec/serialize";
-export * from "./seed";
-
-// mcp/tools.ts is exported explicitly (not via `export *`): several of its
-// pure handler names (listRecords, insertRecords, updateRecord,
-// deleteRecord) intentionally mirror repo/records.ts function names for
-// readability, which would otherwise create silently-dropped ambiguous
-// exports from this barrel. `getToolDefinitions`/`assertWriteToken` are the
-// primary public surface (what the Next.js /api/mcp route registers); the
-// full handler set — including the colliding names — remains reachable via
-// the `mcpTools` namespace.
-export {
-  assertWriteToken,
-  getToolDefinitions,
-  getRecord,
-  queryRecords,
-  insertRecord,
-  type ToolContext,
-  type ToolDefinition,
-  type ListRecordsArgs,
-  type GetRecordArgs,
-  type QueryRecordsArgs,
-  type InsertRecordArgs,
-  type InsertRecordsArgs,
-  type UpdateRecordArgs,
-  type DeleteRecordArgs,
-} from "./mcp/tools";
-export * as mcpTools from "./mcp/tools";
+export { ADMIN, type Principal } from "./auth/principal";
+export { authenticateToken } from "./auth/accessTokens";
+export { isBearerToken } from "./auth/token";
+export { passwordMatches, resolveAdminPassword } from "./auth/password";
+export { RateLimiter } from "./auth/rateLimit";
+export { ALL_SCOPES, SCOPES, type Scope } from "./auth/scopes";
+export { createSession, deleteSession, SESSION_TTL_MS, verifySession } from "./auth/session";
+export { getDb, type Db } from "./db/client";
+export { ensureSchema } from "./db/migrate";
+export { FancyError } from "./errors";
+export type { ColumnSchema } from "./ingest/columns";
+export { LIMITS } from "./limits";
+export { handleMcpRequest } from "./mcp/server";
+export { openApiDocument } from "./openapi";
+export { OPERATIONS, runOperation } from "./operations";
+export { ensureDbDir, findRepoRoot, resolveDbConfig } from "./paths";
+export { getById, randomRecord, runQuery } from "./query/build";
+export { parseQuery, type Op } from "./query/params";
+export { seedHelloTony } from "./seed";
+export * from "./service";
+export { parseSpec, serializeSpec } from "./spec";
+export { getCollection, listCollections, type ApiRow, type CollectionRow, type Visibility } from "./store/apis";
+export type { AuditEntry } from "./store/audit";
+export { countRequest } from "./store/requests";

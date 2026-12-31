@@ -20,11 +20,13 @@ let rowId = 0;
 export function FilterPlayground({
   apiSlug,
   collectionSlug,
-  schema,
+  columns: schema,
+  isPublic,
 }: {
   apiSlug: string;
   collectionSlug: string;
-  schema: ColumnSchema[];
+  columns: ColumnSchema[];
+  isPublic: boolean;
 }) {
   const [filters, setFilters] = useState<FilterRow[]>([]);
   const [sortField, setSortField] = useState("");
@@ -73,7 +75,8 @@ export function FilterPlayground({
 
   const qs = buildQueryString();
   const path = `/api/${apiSlug}/${collectionSlug}${qs ? `?${qs}` : ""}`;
-  const curl = `curl "${(origin || "https://your-host") + path}"`;
+  const auth = isPublic ? "" : ' -H "Authorization: Bearer $FANCY_TOKEN"';
+  const curl = `curl${auth} "${(origin || "https://your-host") + path}"`;
 
   async function send() {
     setLoading(true);
@@ -126,20 +129,20 @@ export function FilterPlayground({
             <button
               type="button"
               onClick={() => removeFilter(f.id)}
-              className="rounded-lg border border-white/10 px-2 py-1.5 text-white/40 transition hover:bg-white/5 hover:text-red-300"
+              className="rounded-lg border border-rule px-2 py-1.5 text-muted transition hover:bg-wash hover:text-bad"
               aria-label="Remove filter"
             >
               ✕
             </button>
           </div>
         ))}
-        <button type="button" onClick={addFilter} className="btn-secondary !px-3 !py-1.5 text-xs">
-          + Add filter
+        <button type="button" onClick={addFilter} className="btn-secondary btn-small">
+          Add filter
         </button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-white/40">sort</span>
+        <span className="text-muted">sort</span>
         <select className="input w-auto" value={sortField} onChange={(e) => setSortField(e.target.value)}>
           <option value="">none</option>
           {schema.map((c) => (
@@ -157,7 +160,7 @@ export function FilterPlayground({
           <option value="asc">asc</option>
           <option value="desc">desc</option>
         </select>
-        <span className="ml-2 text-white/40">limit</span>
+        <span className="ml-2 text-muted">limit</span>
         <input
           type="number"
           min={1}
@@ -166,7 +169,7 @@ export function FilterPlayground({
           value={limit}
           onChange={(e) => setLimit(Number(e.target.value) || 10)}
         />
-        <span className="ml-2 text-white/40">q</span>
+        <span className="ml-2 text-muted">q</span>
         <input
           className="input w-32 flex-1"
           placeholder="free-text search"
@@ -177,10 +180,10 @@ export function FilterPlayground({
 
       <div className="flex items-center gap-3">
         <button type="button" onClick={send} disabled={loading} className="btn-primary" data-testid="filter-playground-send">
-          {loading ? "Sending…" : "Send ▸"}
+          {loading ? "Sending…" : "Send"}
         </button>
         {status !== null ? (
-          <span className={`badge-pill ${status >= 200 && status < 300 ? "text-emerald-300" : "text-amber-300"}`}>
+          <span className={`badge-pill ${status >= 200 && status < 300 ? "text-good" : "text-warn"}`}>
             HTTP {status || "ERR"}
           </span>
         ) : null}
@@ -191,7 +194,7 @@ export function FilterPlayground({
         {response !== null ? (
           <JsonView data={response} />
         ) : (
-          <div className="flex items-center justify-center rounded-xl border border-dashed border-white/10 p-4 text-xs text-white/30">
+          <div className="flex items-center justify-center rounded-xl border border-dashed border-rule p-4 text-xs text-muted">
             Response appears here
           </div>
         )}

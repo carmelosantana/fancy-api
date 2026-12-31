@@ -1,5 +1,8 @@
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { resolveDbConfig, resolveDbUrl } from "./paths";
+import { ensureDbDir, resolveDbConfig, resolveDbUrl } from "./paths";
 
 describe("resolveDbConfig", () => {
   const savedEnv = { ...process.env };
@@ -60,5 +63,22 @@ describe("resolveDbConfig", () => {
     expect(resolveDbConfig(process.cwd())).toEqual({
       url: resolveDbUrl(process.cwd()),
     });
+  });
+});
+
+describe("ensureDbDir", () => {
+  test("creates a new database only its owner can read, and leaves an existing one alone", () => {
+    const root = mkdtempSync(join(tmpdir(), "fancy-paths-"));
+    const file = join(root, "data", "app.db");
+    ensureDbDir(`file:${file}`);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(statSync(join(root, "data")).mode & 0o777).toBe(0o700);
+
+    writeFileSync(file, "existing");
+    chmodSync(file, 0o644);
+    ensureDbDir(`file:${file}`);
+    expect(readFileSync(file, "utf8")).toBe("existing");
+    expect(statSync(file).mode & 0o777).toBe(0o644);
+    rmSync(root, { recursive: true });
   });
 });

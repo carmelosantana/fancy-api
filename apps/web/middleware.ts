@@ -1,31 +1,30 @@
-import { NextRequest, NextResponse } from "next/server";
-import { isAuthed, SESSION_COOKIE } from "@/lib/auth";
+import { NextResponse, type NextRequest } from "next/server";
 
-// Runs on the Node.js runtime (see next.config.ts `experimental.nodeMiddleware`)
-// because `lib/auth.ts` relies on node:crypto, which the default Edge
-// middleware runtime doesn't support.
-export const config = {
-  runtime: "nodejs",
-  matcher: ["/admin/:path*", "/api/_manage/:path*"],
-};
+/**
+ * Sets a per-request script nonce for pages. This is not an auth check: pages
+ * and routes authenticate for themselves, so skipping middleware gains nothing.
+ */
+export function middleware(request: NextRequest) {
+  const nonce = btoa(crypto.randomUUID());
+  const dev = process.env.NODE_ENV !== "production";
+  const policy = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    `connect-src 'self'${dev ? " ws:" : ""}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
 
-export function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
-
-  // The login route is the one way to *become* authed, so it can't require
-  // being authed already.
-  if (pathname === "/api/_manage/login") {
-    return NextResponse.next();
-  }
-
-  if (isAuthed(req.cookies.get(SESSION_COOKIE)?.value)) {
-    return NextResponse.next();
-  }
-
-  if (pathname.startsWith("/api/_manage")) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const loginUrl = new URL("/login", req.url);
-  return NextResponse.redirect(loginUrl);
+  // Next reads the nonce from this request header and applies it to its own scripts.
+  const headers = new Headers(request.headers);
+  headers.set("Content-Security-Policy", policy);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
 }
+
+export const config = { matcher: "/((?!api/|_next/).*)" };
