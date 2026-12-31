@@ -46,9 +46,14 @@ for (const entry of readdirSync(store)) {
   }
 }
 
+// The database driver's native part. Next.js finds it by itself on Linux only.
+const native = { "linux-x64": "linux-x64-gnu", "darwin-arm64": "darwin-arm64" }[platform];
+const driver = join(server, "node_modules/@libsql", native);
+const { version: driverVersion } = JSON.parse(readFileSync(join(server, "node_modules/libsql/package.json"), "utf8"));
+cpSync(join(root, `node_modules/.pnpm/@libsql+${native}@${driverVersion}/node_modules/@libsql`, native), driver, { recursive: true });
+
 if (process.platform === "darwin") {
   // A Mac app is signed as a whole only if its native code is in Contents/Frameworks (tauri.macos.conf.json).
-  const driver = join(server, "node_modules/@libsql/darwin-arm64");
   renameSync(join(driver, "index.node"), join(build, "libsql.node"));
   writeFileSync(join(driver, "index.js"), 'module.exports = require("../../../../../Frameworks/libsql.node");\n');
   const manifest = JSON.parse(readFileSync(join(driver, "package.json"), "utf8"));

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install dev build test e2e seed typecheck \
+.PHONY: help install dev build test e2e seed typecheck desktop desktop-e2e \
 	up down logs restart clean nuke
 
 ## ---- Local development --------------------------------------------------
@@ -8,10 +8,10 @@ help: ## Show this help
 	@echo "Fancy — make targets"
 	@echo ""
 	@echo "Local development:"
-	@grep -E '^(install|dev|build|test|e2e|seed|typecheck):.*## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^(install|dev|build|test|e2e|seed|typecheck|desktop|desktop-e2e):.*## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-11s\033[0m %s\n", $$1, $$2}'
 	@echo ""
 	@echo "Docker (self-hosting):"
-	@grep -E '^(up|down|logs|restart|clean|nuke):.*## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^(up|down|logs|restart|clean|nuke):.*## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-11s\033[0m %s\n", $$1, $$2}'
 	@echo ""
 	@echo "Golden path: make up && make logs"
 
@@ -36,6 +36,12 @@ seed: ## Populate the hello-tony demo API against the local dev DB
 
 typecheck: ## Typecheck every workspace package
 	@pnpm typecheck
+
+desktop: ## Build the desktop app for this computer
+	@pnpm desktop
+
+desktop-e2e: ## Build the desktop app and drive its real window
+	@pnpm desktop:e2e
 
 ## ---- Docker (self-hosting) -----------------------------------------------
 

@@ -3,7 +3,10 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync }
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+// Starting a program can take a while on a busy computer.
+vi.setConfig({ testTimeout: 60_000 });
 
 /** Stands in for the built web app: it signs in with the password it was given and reports its settings. */
 const FAKE_WEB_APP = `

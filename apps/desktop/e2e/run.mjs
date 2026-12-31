@@ -17,11 +17,12 @@ import { fileURLToPath } from "node:url";
 const mac = process.platform === "darwin";
 const debug = resolve(dirname(fileURLToPath(import.meta.url)), "../src-tauri/target/debug");
 const program = join(debug, mac ? "bundle/macos/Fancy.app/Contents/MacOS/fancy" : "fancy");
-const home = mkdtempSync(join(tmpdir(), "fancy-e2e-"));
+const work = mkdtempSync(join(tmpdir(), "fancy-e2e-"));
+const home = join(work, "a home folder with a long name, because a socket's path must stay below 104 characters");
 const data = join(home, mac ? "Library/Application Support/com.carmelosantana.fancy" : ".local/share/com.carmelosantana.fancy");
 const pictures = process.argv[2];
 if (pictures) mkdirSync(pictures, { recursive: true });
-mkdirSync(join(home, "Downloads"));
+mkdirSync(join(home, "Downloads"), { recursive: true });
 
 const env = { ...process.env, HOME: home, DATABASE_URL: "libsql://must-not-be-used.example" };
 for (const name of ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]) delete env[name];
@@ -247,5 +248,5 @@ if (failed) {
   if (existsSync(join(data, "fancy.log"))) console.log(readFileSync(join(data, "fancy.log"), "utf8").slice(-2000), readdirSync(data));
 }
 await sleep(300);
-rmSync(home, { recursive: true, force: true });
+rmSync(work, { recursive: true, force: true });
 process.exit(failed ? 1 : 0);

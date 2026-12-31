@@ -15,6 +15,7 @@
   "bundle": {
     "active": true,
     "category": "DeveloperTool",
+    "publisher": "Carmelo Santana",
     "copyright": "Carmelo Santana",
     "license": "AGPL-3.0-only",
     "licenseFile": "../../../LICENSE",

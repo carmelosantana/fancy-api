@@ -16,7 +16,14 @@ mod testing;
 use instance::Instance;
 use navigation::Go;
 use server::{Event, Program, Server};
-use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, process, sync::Mutex, thread};
+use std::{
+    fs,
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+    process,
+    sync::Mutex,
+    thread,
+};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
@@ -79,7 +86,9 @@ fn set_up(app: &AppHandle) -> tauri::Result<()> {
     let data = app.path().app_data_dir()?;
     fs::create_dir_all(&data)?;
     fs::set_permissions(&data, fs::Permissions::from_mode(0o700))?;
-    match instance::claim(&data)? {
+    // A socket's path has a length limit, which a long home folder could break. From here it is short.
+    std::env::set_current_dir(&data)?;
+    match instance::claim(Path::new(""))? {
         Instance::Other => process::exit(0),
         Instance::Only(claim) => {
             let app = app.clone();

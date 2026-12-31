@@ -53,6 +53,7 @@ fn say(id: &str, answer: impl Into<serde_json::Value>) {
 /// A picture of the page. Recording the screen would need a permission that a test cannot give itself.
 #[cfg(target_os = "macos")]
 fn shot(window: &tauri::WebviewWindow, id: String, path: String) {
+    use objc2::AnyThread;
     use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
     use objc2_foundation::{NSDictionary, NSError, NSString};
     let _ = window.with_webview(move |webview| unsafe {
@@ -60,7 +61,7 @@ fn shot(window: &tauri::WebviewWindow, id: String, path: String) {
         let done = block2::RcBlock::new(move |image: *mut NSImage, _: *mut NSError| {
             let saved = image
                 .as_ref()
-                .and_then(|image| NSBitmapImageRep::imageRepWithData(&image.TIFFRepresentation()?))
+                .and_then(|image| NSBitmapImageRep::initWithData(NSBitmapImageRep::alloc(), &*image.TIFFRepresentation()?))
                 .and_then(|bits| bits.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()))
                 .is_some_and(|png| png.writeToFile_atomically(&NSString::from_str(&path), true));
             say(&id, saved);

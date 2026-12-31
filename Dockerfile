@@ -31,6 +31,7 @@ WORKDIR /repo
 # builds that only change application source.
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
 COPY apps/web/package.json apps/web/package.json
+COPY apps/desktop/package.json apps/desktop/package.json
 COPY packages/core/package.json packages/core/package.json
 RUN pnpm install --frozen-lockfile
 

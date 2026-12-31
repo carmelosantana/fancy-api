@@ -27,3 +27,6 @@ objc2-web-kit = { version = "0.3", optional = true }
 [profile.release]
 strip = true
 lto = "thin"
+
+[profile.release.build-override]
+strip = false # On a Mac, stripped macro libraries can't be loaded.

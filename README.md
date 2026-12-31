@@ -33,7 +33,23 @@ Repo: [github.com/carmelosantana/fancy-api](https://github.com/carmelosantana/fa
 
 ## Install
 
-### Docker (recommended)
+### Desktop app
+
+| Computer | Download |
+|---|---|
+| Mac with Apple silicon, macOS 13.5 or newer | [Fancy-mac-arm64.dmg](https://github.com/carmelosantana/fancy-api/releases/latest/download/Fancy-mac-arm64.dmg) |
+| Ubuntu 22.04, Debian 12 or newer | [Fancy-linux-x64.deb](https://github.com/carmelosantana/fancy-api/releases/latest/download/Fancy-linux-x64.deb) |
+| Other Linux from 2022 or newer | [Fancy-linux-x64.AppImage](https://github.com/carmelosantana/fancy-api/releases/latest/download/Fancy-linux-x64.AppImage) |
+
+Open it and paste a table. There is no password, no terminal and no account. Your
+APIs live in one file on your computer, and only this computer can reach them.
+
+Closing the window keeps Fancy running in the tray, so your agents can still
+connect. The address stays the same: `http://127.0.0.1:32629`, unless another
+program already has it. New versions are not installed by themselves; the tray
+menu has **Look for a new version**.
+
+### Docker
 
 ```bash
 cp .env.example .env    # then set ADMIN_PASSWORD, at least 12 characters
@@ -97,7 +113,8 @@ A column's `type` is `string`, `number`, `boolean` or `date`.
 1. In the admin, open **Access** and create a token. Pick what it can do, which
    APIs it covers and when it expires.
 2. Add an MCP server to your agent with the URL `http://localhost:3000/api/mcp`
-   and the header `Authorization: Bearer <token>`.
+   and the header `Authorization: Bearer <token>`. The page shows the right URL
+   for your copy of Fancy, such as `http://127.0.0.1:32629/api/mcp` for the desktop app.
 
 In T3 Code that is an MCP server entry with those two values. Other clients take:
 
@@ -148,6 +165,8 @@ curl http://localhost:3000/api/_manage/call/insert_records \
 - Sign-in attempts are limited. Behind a reverse proxy, set
   `TRUSTED_PROXY_HOPS` so the limit applies per client.
 - Anonymous reads of public APIs are not rate limited. Do that in your proxy.
+- In the desktop app, "public" means that any program on your computer can read
+  the API, and so can any website you visit, if it knows the address.
 
 Upgrading from an earlier version? Back up your database, then read
 [what changes](docs/superpowers/specs/2026-12-30-secure-core-design.md#upgrading).
@@ -286,6 +305,8 @@ To add the demo API to it, run `pnpm seed` with the same two variables.
   authorization service and the MCP server. It does not depend on Next.js.
 - **`apps/web`** is the Next.js app: the admin, the read API, the management API
   and the MCP endpoint. `/` opens the admin. Fancy's website is not in this repo.
+- **`apps/desktop`** is the desktop app: a small [Tauri](https://tauri.app) shell that
+  runs `apps/web` with its own Node.js. See [its README](apps/desktop/README.md).
 
 Data lives in SQLite, as a local file or on a remote libsql server. Run one
 instance only.
@@ -301,6 +322,8 @@ instance only.
 | `make e2e` | Build, then run the Playwright end-to-end suite |
 | `make seed` | Populate the `hello-tony` demo against the local DB |
 | `make typecheck` | Typecheck every workspace package |
+| `make desktop` | Build the desktop app for this computer |
+| `make desktop-e2e` | Build the desktop app and drive its real window |
 | `make up` | Build (if needed) and start the Docker stack |
 | `make down` | Stop the stack (keeps data) |
 | `make logs` | Follow the web service's logs |
@@ -314,6 +337,7 @@ Run `make` (or `make help`) to print this from the terminal.
 
 `make test` runs the unit and route tests, and `make e2e` drives a production
 build with a browser and a real MCP client against a temporary database.
+`make desktop-e2e` does the same with the desktop app's own window.
 
 ## Contributing
 
