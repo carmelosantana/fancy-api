@@ -1,16 +1,13 @@
 //! Lets e2e/run.mjs drive the real window: one "id command argument" a line on standard
 //! input, one {"id", "answer"} a line on standard output. A page that is just being
-//! replaced takes an `eval` with it, so that one can stay without an answer. Only in builds with the `e2e` feature.
+//! replaced takes an `eval` with it, so that one can stay without an answer.
 
 use crate::{show, window, Fancy};
 use std::io::{stdin, BufRead};
 use tauri::{AppHandle, Manager};
 
-/// scripts/bundle.mjs looks for this in a finished app.
-const MARK: &str = "fancy-e2e-commands";
-
 pub fn listen(app: AppHandle) {
-    say("ready", MARK);
+    say("ready", true);
     std::thread::spawn(move || {
         for line in stdin().lock().lines().map_while(Result::ok) {
             let mut words = line.splitn(3, ' ');

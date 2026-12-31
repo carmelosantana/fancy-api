@@ -33,8 +33,6 @@ if (mac) {
 }
 
 if (!e2e) {
-  const program = mac ? "release/bundle/macos/Fancy.app/Contents/MacOS/fancy" : "release/fancy";
-  if (readFileSync(join(target, program)).includes("fancy-e2e-commands")) throw new Error("The app contains the test's commands");
   const dist = join(desktop, "dist");
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(dist);

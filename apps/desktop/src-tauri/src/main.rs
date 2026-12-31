@@ -2,6 +2,9 @@
 //! this starts for one person on 127.0.0.1. It goes on in the tray when the window is
 //! closed, so agents can still reach it.
 
+#[cfg(all(feature = "e2e", not(debug_assertions)))]
+compile_error!("The e2e feature lets anyone who starts the app drive it, so it cannot be in a release");
+
 mod downloads;
 #[cfg(feature = "e2e")]
 mod e2e;
@@ -153,7 +156,10 @@ fn on_server(app: &AppHandle, run: u32, port: u16, spare: u16, event: Event) {
         match &event {
             Event::Ready { url, .. } => state.url = Some(url.clone()),
             // Nothing that this server says afterwards matters.
-            Event::Busy | Event::Ended => state.run += 1,
+            Event::Busy | Event::Ended => {
+                state.run += 1;
+                state.url = None;
+            }
         }
     }
     match event {

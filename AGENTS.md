@@ -41,6 +41,7 @@ Guardrails for anyone (human or agent) changing Fancy. Why things are this way:
   shell's own page are links, handled in `navigation.rs`.
 - The server gets only the environment variables listed in `server.rs`.
 - Everything a build downloads is in `scripts/downloads.json`, with its checksum. Crates are at least two weeks old.
+- The Mac app is signed by a person, from a build made on GitHub. `mac/sign.sh` runs nothing of that build.
 - The port stays the same between starts. Agents are set up with it.
 
 ## Storage and queries
@@ -59,6 +60,7 @@ Guardrails for anyone (human or agent) changing Fancy. Why things are this way:
 
 ## Before you ship
 - `pnpm test`, `pnpm typecheck` and `pnpm e2e` pass. `pnpm e2e` builds first and uses a temporary database.
-- If the desktop app or what it shows changed: `cargo test` in `apps/desktop/src-tauri`, and `pnpm desktop:e2e`.
+- If the desktop app or what it shows changed: `cargo test` in `apps/desktop/src-tauri`
+  (after `node scripts/prepare.mjs` in `apps/desktop`), and `pnpm desktop:e2e`.
 - A deployment needs a persistent `/data` volume and HTTPS.
 - License: **AGPL-3.0**.

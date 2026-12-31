@@ -1,5 +1,6 @@
-import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -24,7 +25,7 @@ function tool(name: string, script: string) {
 }
 
 function appleTools(signs: string[]) {
-  tool("ditto", `[ "$1" = -c ] && { tar -cf "\${@: -1}" -C "$(dirname "\${@: -2:1}")" Fancy.app; exit; }; mkdir -p "$2" && cp -R "$1/." "$2/"`);
+  tool("ditto", `case "$1" in -c) tar -cf "\${@: -1}" -C "$(dirname "\${@: -2:1}")" "$(basename "\${@: -2:1}")";; -x) mkdir -p "$4" && tar -xf "$3" -C "$4";; esac`);
   tool(
     "xcodebuild",
     `while [ $# -gt 0 ]; do case "$1" in -exportPath) out=$2;; -archivePath) from=$2;; -exportOptionsPlist) options=$2;; -exportNotarizedApp) notarized=yes;; esac; shift; done
@@ -41,8 +42,10 @@ case "$*" in *-dvv*) grep -q 634XY739TS "$last" && printf 'Authority=Developer I
   for (const name of ["spctl", "xcrun"]) tool(name, "exit 0");
 }
 
-function sign() {
-  const { status, stdout } = spawnSync("/bin/bash", [join(shared, "sign.sh")], { encoding: "utf8", env: { HOME: home, PATH: `${join(root, "bin")}:/usr/bin:/bin` } });
+/** Run from the signer's own folder, as the instructions say. */
+function sign(checksum = createHash("sha256").update(readFileSync(join(shared, "Fancy.xcarchive.zip"))).digest("hex")) {
+  const env = { HOME: home, PATH: `${join(root, "bin")}:/usr/bin:/bin` };
+  const { status, stdout } = spawnSync("/bin/bash", [join(__dirname, "sign.sh"), checksum, shared], { encoding: "utf8", env });
   return { status, stdout };
 }
 
@@ -51,15 +54,18 @@ beforeEach(() => {
   shared = join(root, "shared");
   home = join(root, "home");
   for (const folder of ["bin", "home", "shared/signed"]) mkdirSync(join(root, folder), { recursive: true });
-  for (const file of ["sign.sh", "export-options.plist", "upload-options.plist"]) copyFileSync(join(__dirname, file), join(shared, file));
-  const contents = app(join(shared, "Fancy.xcarchive/Products/Applications"));
+  const contents = app(join(root, "Fancy.xcarchive/Products/Applications"));
   for (const part of PARTS) {
     mkdirSync(join(contents, part, ".."), { recursive: true });
-    writeFileSync(join(contents, part), "#!/bin/sh\n");
-    chmodSync(join(contents, part), 0o755);
+    writeFileSync(join(contents, part), '#!/bin/sh\necho ran > "$HOME/ran"\n', { mode: 0o755 });
   }
+  execFileSync("tar", ["-cf", join(shared, "Fancy.xcarchive.zip"), "-C", root, "Fancy.xcarchive"]);
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  // What was built elsewhere never runs as the one who signs.
+  expect(existsSync(join(home, "ran"))).toBe(false);
+  rmSync(root, { recursive: true, force: true });
+});
 
 test("hands over the signed app and a log without e-mail addresses", () => {
   appleTools(PARTS);
@@ -83,4 +89,14 @@ test.each(PARTS)("sends nothing to Apple while %s is not signed", (missing) => {
   expect(status).not.toBe(0);
   expect(existsSync(join(home, "sent"))).toBe(false);
   expect(readdirSync(join(shared, "signed")).filter((name) => !name.includes(".log"))).toEqual([]);
+});
+
+test("signs only the build with the checksum it was given", () => {
+  appleTools(PARTS);
+  for (const checksum of ["", "0".repeat(64)]) {
+    const { status, stdout } = sign(checksum);
+    expect(stdout).toMatch(/RESULT: NOT SIGNED. This is not the build with that checksum.\n$/);
+    expect(status).not.toBe(0);
+  }
+  expect(existsSync(join(home, "sent"))).toBe(false);
 });

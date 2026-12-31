@@ -1,13 +1,11 @@
 #!/bin/bash
-# Lays out the Mac app for signing: mac/archive.sh [folder, else /Users/Shared/fancy]. Run `pnpm desktop` first.
-# The Mac user who builds need not be the one with the Apple account. That one then runs sign.sh there.
+# Lays out the built Mac app for signing, as dist/Fancy.xcarchive.zip, and shows its checksum. Run `pnpm desktop` first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-to="${1:-/Users/Shared/fancy}"; archive="$to/Fancy.xcarchive"; app="$archive/Products/Applications/Fancy.app"
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+archive="$work/Fancy.xcarchive"; app="$archive/Products/Applications/Fancy.app"
 version=$(plutil -extract CFBundleShortVersionString raw dist/Fancy.app/Contents/Info.plist)
-# Only its owner can change what is signed. The other user leaves the result in signed/.
-mkdir -p "$to/signed"; chmod 755 "$to"; chmod 1777 "$to/signed"
-rm -rf "$archive"; mkdir -p "$(dirname "$app")"; ditto dist/Fancy.app "$app"
+mkdir -p "$(dirname "$app")"; ditto dist/Fancy.app "$app"
 # Signing with a team keeps the permissions that are found here, so these are the final ones.
 codesign --force --sign - --options runtime --entitlements mac/server.entitlements "$app/Contents/MacOS/fancy-server"
 codesign --force --sign - --options runtime "$app"
@@ -31,6 +29,5 @@ cat > "$archive/Info.plist" <<P
 </dict></plist>
 P
 plutil -lint -s "$archive/Info.plist"
-install -m 755 mac/sign.sh "$to/"; install -m 644 mac/export-options.plist mac/upload-options.plist "$to/"
-chmod -R go+rX "$archive"
-echo "Ready: Fancy $version. Next, as the Mac user with the Apple account: $to/sign.sh"
+rm -f dist/Fancy.xcarchive.zip; ditto -c -k --keepParent "$archive" dist/Fancy.xcarchive.zip
+echo "Fancy $version for signing, checksum:"; shasum -a 256 dist/Fancy.xcarchive.zip | cut -d' ' -f1

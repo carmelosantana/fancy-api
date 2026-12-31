@@ -82,7 +82,7 @@ async function open() {
     child.stdin.write("0 quit\n");
     assert.equal(await app.ended, 0);
   };
-  assert.equal(await ready, "fancy-e2e-commands");
+  await ready;
   return app;
 }
 
@@ -183,7 +183,7 @@ await step("gives an agent access over MCP", async () => {
 await step("the page cannot reach the app, or leave for another site", async () => {
   await last.eval(`(window.answer = null, window.__TAURI_INTERNALS__?.invoke("plugin:app|version").then((it) => (window.answer = "allowed " + it), (it) => (window.answer = "refused")), true)`);
   assert.equal(await last.until("answers", "window.answer"), "refused");
-  for (const to of ["http://example.com/", "file:///etc/hosts", "https://example.com/"]) {
+  for (const to of ["tauri://localhost/new-address", "http://example.com/", "file:///etc/hosts", "https://example.com/"]) {
     await last.eval(`(location.href = "${to}", true)`);
     await sleep(500);
     assert.equal(new URL(await last.ask("url")).origin, origin, to);

@@ -167,6 +167,9 @@ curl http://localhost:3000/api/_manage/call/insert_records \
 - Anonymous reads of public APIs are not rate limited. Do that in your proxy.
 - In the desktop app, "public" means that any program on your computer can read
   the API, and so can any website you visit, if it knows the address.
+- While the desktop app is closed, another account on the same computer could
+  answer at its address and collect the tokens your agents send. If you share the
+  computer with someone you do not trust, keep Fancy running or stop the agents.
 
 Upgrading from an earlier version? Back up your database, then read
 [what changes](docs/superpowers/specs/2026-12-30-secure-core-design.md#upgrading).

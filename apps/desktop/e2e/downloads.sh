@@ -22,7 +22,7 @@ try() { # name, program
 	[ -z "$server" ] || kill "$(ps -o ppid= -p "$server" | tr -d ' ')"
 	for i in $(seq 40); do answers "$port" || break; sleep .25; done
 	ok "$1 ends completely" '! answers "$port"'
-	[ $fail = 0 ] || tail -5 "$home/log" "$home/.local/share/com.carmelosantana.fancy/fancy.log" 2>/dev/null
+	[ $fail = 0 ] || for i in "$home/log" "$home/.local/share/com.carmelosantana.fancy/fancy.log"; do echo "--- $(basename "$i")"; tail -n 20 "$i"; done
 }
 
 dpkg-deb -x dist/Fancy-linux-x64.deb "$work/deb"

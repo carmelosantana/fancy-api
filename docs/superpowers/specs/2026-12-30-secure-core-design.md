@@ -85,3 +85,12 @@ Daybreak Blue (`gpt-6.1-sol`) reviewed the rewrite by reading the code. Every de
 | Low | Read keys with characters such as `.` or `+` were refused | Any visible ASCII is accepted |
 
 While fixing these, a table with thousands of distinct column names was found to block the server for seconds. It is now refused while columns are being collected.
+
+It then reviewed the desktop app:
+
+| Severity | Finding | Answer |
+|---|---|---|
+| High | The Mac account that builds could run code as the one that signs | The build comes from GitHub, is signed by checksum with a script from GitHub, and is never run by the signer |
+| Medium | While Fancy is closed, another account on the computer can answer at its address and collect tokens | Accepted and documented. Preventing it needs a certificate that every agent trusts |
+| Low | Test commands were kept out of releases only by a check after the build | Such a release does not compile |
+| Low | The buttons of the app's own page also worked from Fancy's pages | They count only while the server is not running |
