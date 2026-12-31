@@ -90,8 +90,14 @@ fn set_up(app: &AppHandle) -> tauri::Result<()> {
     fs::create_dir_all(&data)?;
     fs::set_permissions(&data, fs::Permissions::from_mode(0o700))?;
     // A socket's path has a length limit, which a long home folder could break. From here it is short.
+    let before = std::env::current_dir();
     std::env::set_current_dir(&data)?;
-    match instance::claim(Path::new(""))? {
+    let instance = instance::claim(Path::new(""))?;
+    // The AppImage finds WebKit's programs from the folder it started in.
+    if let Ok(before) = before {
+        std::env::set_current_dir(before)?;
+    }
+    match instance {
         Instance::Other => process::exit(0),
         Instance::Only(claim) => {
             let app = app.clone();
