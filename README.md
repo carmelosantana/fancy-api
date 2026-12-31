@@ -80,8 +80,7 @@ printed in the terminal.
 
 ### On a server
 
-See [Deploy on Dokploy / Coolify](#deploy-on-dokploy--coolify). To keep the data
-on another machine, see [Remote database](#remote-database).
+See [Deploy on Dokploy / Coolify](#deploy-on-dokploy--coolify).
 
 ## Creating an API
 
@@ -278,29 +277,9 @@ not work over plain HTTP by IP address. Dokploy and Coolify set up HTTPS for you
 
 ### Scaling note
 
-Fancy's storage is a single sqlite file (via libsql), not a networked
-database — run **one instance only**. Multiple replicas pointed at the same
-`/data` volume will corrupt or race on writes.
-
-## Remote database
-
-Instead of a local file, Fancy can use a remote libsql server: a hosted one such
-as Turso, or your own `sqld` from `docker-compose.sqld.yml`:
-
-```bash
-docker compose -f docker-compose.sqld.yml up -d
-```
-
-It starts with **no auth** and is reachable from its own machine only. Anyone who
-can reach it can read and rewrite everything, so before opening it up, put it
-behind a TLS reverse proxy and turn on JWT auth as described in that file.
-
-| Variable | Notes |
-|---|---|
-| `DATABASE_URL` | Such as `libsql://your-host`, or `http://127.0.0.1:8899` for `sqld` on the same machine. Replaces `DATABASE_PATH`. |
-| `DATABASE_AUTH_TOKEN` | That database's token. Leave unset without auth. |
-
-To add the demo API to it, run `pnpm seed` with the same two variables.
+Fancy's storage is a single SQLite file, not a networked database. Run
+**one instance only**: several on the same `/data` volume would race on writes
+or corrupt it.
 
 ## Architecture
 
@@ -311,8 +290,7 @@ To add the demo API to it, run `pnpm seed` with the same two variables.
 - **`apps/desktop`** is the desktop app: a small [Tauri](https://tauri.app) shell that
   runs `apps/web` with its own Node.js. See [its README](apps/desktop/README.md).
 
-Data lives in SQLite, as a local file or on a remote libsql server. Run one
-instance only.
+Data lives in one SQLite file. Run one instance only.
 
 ## Development
 

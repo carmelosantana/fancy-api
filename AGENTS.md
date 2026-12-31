@@ -45,8 +45,8 @@ Guardrails for anyone (human or agent) changing Fancy. Why things are this way:
 - The port stays the same between starts. Agents are set up with it.
 
 ## Storage and queries
-- `apis → collections → records(data JSON)`, in SQLite through `@libsql/client`: a local file
-  (`DATABASE_PATH`) or a remote libsql server (`DATABASE_URL` + `DATABASE_AUTH_TOKEN`). One instance only.
+- `apis → collections → records(data JSON)`, in one SQLite file (`DATABASE_PATH`) through
+  `@libsql/client`. One instance only, and no other kind of database.
 - The list envelope is `{ data, meta: { total, limit, offset } }`. `limit` defaults to 25, at most 100.
 - REST ignores unknown query parameters. The structured MCP query rejects unknown fields.
 - `id` always means the record's own id. Reserved slugs: `_manage`, `mcp`, `openapi.json`.

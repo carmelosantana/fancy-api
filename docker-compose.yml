@@ -28,24 +28,5 @@ services:
       retries: 5
       start_period: 15s
 
-  # --- Postgres (roadmap, not yet supported by the engine) ---
-  # Fancy's query layer (packages/core) is built directly on SQLite's
-  # `json_extract` and only knows how to talk to a libsql/sqlite file today.
-  # A Postgres-backed `web` is planned (see docs/superpowers/specs/) but the
-  # storage/query code isn't wired for it yet, so this service is left here
-  # commented out as a preview of the intended shape, not something you can
-  # switch on by uncommenting it.
-  #
-  # db:
-  #   image: postgres:16-alpine
-  #   environment:
-  #     POSTGRES_USER: fancy
-  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
-  #     POSTGRES_DB: fancy
-  #   volumes:
-  #     - fancy-postgres-data:/var/lib/postgresql/data
-  #   restart: unless-stopped
-
 volumes:
   fancy-data:
-  # fancy-postgres-data:

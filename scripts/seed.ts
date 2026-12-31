@@ -4,14 +4,14 @@
  *   pnpm seed                     # does nothing if the demo is already there
  *   SEED_OVERWRITE=1 pnpm seed    # restores the demo's original quotes
  *
- * The database is chosen exactly as the app chooses it: see `resolveDbConfig()`.
+ * The database is chosen exactly as the app chooses it: see `resolveDbUrl()`.
  */
-import { ensureDbDir, ensureSchema, getDb, resolveDbConfig, seedHelloTony } from "@app/core";
+import { ensureDbDir, ensureSchema, getDb, resolveDbUrl, seedHelloTony } from "@app/core";
 
 async function main() {
-  const { url, authToken } = resolveDbConfig();
+  const url = resolveDbUrl();
   ensureDbDir(url);
-  const db = getDb(url, authToken);
+  const db = getDb(url);
   await ensureSchema(db);
   const quotes = await seedHelloTony(db, { overwrite: process.env.SEED_OVERWRITE === "1" });
   console.log(quotes === 0 ? "[seed] hello-tony is already there" : `[seed] added hello-tony with ${quotes} quotes`);

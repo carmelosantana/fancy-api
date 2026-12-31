@@ -1,7 +1,7 @@
 # Remote libsql (Vercel + self-hosted sqld) — Design
 
 **Date:** 2026-07-09
-**Status:** Approved → implementing
+**Status:** Removed on 2026-12-30, see [the secure core design](2026-12-30-secure-core-design.md#decisions)
 
 ## Goal
 Let Fancy run on **Vercel** (or any serverless/ephemeral-FS host) by connecting to a

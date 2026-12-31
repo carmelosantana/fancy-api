@@ -2,14 +2,13 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { ensureDbDir, resolveDbConfig, resolveDbUrl } from "./paths";
+import { ensureDbDir, resolveDbUrl } from "./paths";
 
-describe("resolveDbConfig", () => {
+describe("resolveDbUrl", () => {
   const savedEnv = { ...process.env };
 
   beforeEach(() => {
     delete process.env.DATABASE_URL;
-    delete process.env.DATABASE_AUTH_TOKEN;
     delete process.env.DATABASE_PATH;
   });
 
@@ -17,52 +16,25 @@ describe("resolveDbConfig", () => {
     process.env = { ...savedEnv };
   });
 
-  test("a remote DATABASE_URL wins and passes the auth token through", () => {
-    process.env.DATABASE_URL = "libsql://my-db.example.com";
-    process.env.DATABASE_AUTH_TOKEN = "secret-token";
-
-    expect(resolveDbConfig()).toEqual({
-      url: "libsql://my-db.example.com",
-      authToken: "secret-token",
-    });
+  test("is one file, wherever the process was started", () => {
+    const root = join(__dirname, "../../..");
+    expect(resolveDbUrl(root)).toBe(`file:${join(root, "data/app.db")}`);
+    expect(resolveDbUrl(join(root, "apps/web"))).toBe(resolveDbUrl(root));
+    process.env.DATABASE_PATH = "other/place.db";
+    expect(resolveDbUrl(join(root, "apps/web"))).toBe(`file:${join(root, "other/place.db")}`);
+    process.env.DATABASE_PATH = "/data/app.db";
+    expect(resolveDbUrl("/")).toBe("file:/data/app.db");
   });
 
-  test("accepts http(s) and ws(s) remote URLs too", () => {
-    for (const url of [
-      "https://my-db.example.com",
-      "http://127.0.0.1:8899",
-      "wss://my-db.example.com",
-      "ws://127.0.0.1:8899",
-    ]) {
+  test("does not open an empty file when the data is on a server", () => {
+    process.env.DATABASE_PATH = "/data/app.db";
+    for (const url of ["libsql://db.example.com", "https://db.example.com", "http://127.0.0.1:8899", "wss://db.example.com"]) {
       process.env.DATABASE_URL = url;
-      expect(resolveDbConfig().url).toBe(url);
+      expect(() => resolveDbUrl()).toThrow(/DATABASE_URL is set.*no longer/);
     }
-  });
-
-  test("a remote DATABASE_URL with no auth token still wins (authToken undefined)", () => {
-    process.env.DATABASE_URL = "http://127.0.0.1:8899";
-
-    expect(resolveDbConfig()).toEqual({
-      url: "http://127.0.0.1:8899",
-      authToken: undefined,
-    });
-  });
-
-  test("falls back to the local file URL when DATABASE_URL is absent", () => {
-    expect(resolveDbConfig(process.cwd())).toEqual({
-      url: resolveDbUrl(process.cwd()),
-    });
-  });
-
-  test("falls back to the local file URL when DATABASE_URL isn't remote-shaped", () => {
-    // A bare filesystem path (no libsql/http(s)/ws(s) scheme) doesn't count
-    // as "remote" — resolveDbConfig should ignore it and fall back to the
-    // file-URL resolution, same as if DATABASE_URL were unset.
-    process.env.DATABASE_URL = "/not/a/remote/url";
-
-    expect(resolveDbConfig(process.cwd())).toEqual({
-      url: resolveDbUrl(process.cwd()),
-    });
+    // Hosts set this for databases that Fancy never used.
+    process.env.DATABASE_URL = "postgres://db.example.com/app";
+    expect(resolveDbUrl()).toBe("file:/data/app.db");
   });
 });
 
