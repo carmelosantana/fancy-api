@@ -12,12 +12,12 @@ function cell(value: unknown): string {
 export function RecordsTable({
   apiSlug,
   collectionSlug,
-  schema,
+  columns,
   limit = 8,
 }: {
   apiSlug: string;
   collectionSlug: string;
-  schema: ColumnSchema[];
+  columns: ColumnSchema[];
   limit?: number;
 }) {
   const [rows, setRows] = useState<Record<string, unknown>[] | null>(null);
@@ -46,48 +46,49 @@ export function RecordsTable({
     };
   }, [apiSlug, collectionSlug, limit]);
 
-  const columns = schema.length > 0 ? schema.map((c) => c.name) : rows?.[0] ? Object.keys(rows[0]) : [];
-
   if (error) {
-    return <p className="text-sm text-red-300">Couldn&apos;t load records: {error}</p>;
+    return <p className="text-sm text-bad">Couldn&apos;t load records: {error}</p>;
   }
 
   if (rows === null) {
     return (
       <div className="animate-pulse space-y-2">
-        <div className="h-8 rounded bg-white/5" />
-        <div className="h-8 rounded bg-white/5" />
-        <div className="h-8 rounded bg-white/5" />
+        <div className="h-8 rounded bg-wash" />
+        <div className="h-8 rounded bg-wash" />
+        <div className="h-8 rounded bg-wash" />
       </div>
     );
   }
 
   if (rows.length === 0) {
-    return <p className="text-sm text-white/40">No records in this collection yet.</p>;
+    return <p className="text-sm text-muted">No records in this collection yet.</p>;
   }
 
   return (
     <div>
-      <div className="overflow-hidden rounded-xl border border-white/10">
+      <div className="overflow-hidden rounded-xl border border-rule">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-white/10 bg-black/20">
-                <th className="whitespace-nowrap px-3 py-2 font-mono font-medium text-white/40">id</th>
-                {columns.map((col) => (
-                  <th key={col} className="whitespace-nowrap px-3 py-2 font-mono font-medium text-white/70">
-                    {col}
+              <tr className="border-b border-rule bg-wash/60">
+                <th className="whitespace-nowrap px-3 py-2 font-mono font-medium text-muted">id</th>
+                {columns.map(({ name, type }) => (
+                  <th key={name} className="whitespace-nowrap px-3 py-2 font-mono font-medium text-ink">
+                    <span className="flex items-center gap-2">
+                      <span className="dye" data-type={type} aria-hidden="true" />
+                      {name}
+                    </span>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={String(row.id)} className="border-b border-white/5 last:border-0">
-                  <td className="whitespace-nowrap px-3 py-1.5 font-mono text-white/30">{cell(row.id)}</td>
-                  {columns.map((col) => (
-                    <td key={col} className="whitespace-nowrap px-3 py-1.5 font-mono text-white/60">
-                      {cell(row[col])}
+                <tr key={String(row.id)} className="border-b border-rule last:border-0">
+                  <td className="whitespace-nowrap px-3 py-1.5 font-mono text-muted">{cell(row.id)}</td>
+                  {columns.map(({ name }) => (
+                    <td key={name} className="whitespace-nowrap px-3 py-1.5 font-mono text-muted">
+                      {cell(row[name])}
                     </td>
                   ))}
                 </tr>
@@ -97,8 +98,8 @@ export function RecordsTable({
         </div>
       </div>
       {total !== null ? (
-        <p className="mt-2 text-xs text-white/35">
-          Showing {rows.length} of {total.toLocaleString()} record{total === 1 ? "" : "s"}.
+        <p className="mt-2 text-xs text-muted">
+          Showing {rows.length} of {total.toLocaleString("en-US")} record{total === 1 ? "" : "s"}.
         </p>
       ) : null}
     </div>

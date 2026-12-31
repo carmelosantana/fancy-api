@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("public read API (hello-tony/quotes)", () => {
+test.describe("public REST reads (hello-tony/quotes)", () => {
   test("lists quotes with a data/meta envelope", async ({ request }) => {
     const res = await request.get("/api/hello-tony/quotes");
     expect(res.status()).toBe(200);
@@ -61,5 +61,13 @@ test.describe("public read API (hello-tony/quotes)", () => {
     expect(body.paths["/quotes"]).toBeTruthy();
     expect(body.paths["/quotes/random"]).toBeTruthy();
     expect(body.paths["/quotes/{id}"]).toBeTruthy();
+  });
+
+  test("responses carry the security headers", async ({ request }) => {
+    const headers = (await request.get("/api/hello-tony/quotes")).headers();
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["content-security-policy"]).toContain("default-src 'none'");
+    expect(headers["x-powered-by"]).toBeUndefined();
+    expect((await request.get("/_next/image?url=%2Fshots%2Fdashboard.png&w=640&q=75")).status()).toBe(404);
   });
 });

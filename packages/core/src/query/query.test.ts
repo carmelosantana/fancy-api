@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import { getDb, ensureSchema, type Db } from "../db/client";
+import { getDb, type Db } from "../db/client";
+import { ensureSchema } from "../db/migrate";
 import { apis, collections, records } from "../db/schema";
-import type { ColumnSchema } from "../ingest/infer";
-import { parseQuery } from "./params";
+import type { ColumnSchema } from "../ingest/columns";
+import { buildQuery, parseQuery } from "./params";
 import { runQuery, getById, randomRecord } from "./build";
 
 const COLLECTION_ID = 1;
@@ -172,5 +173,61 @@ describe("getById / randomRecord", () => {
     const record = await randomRecord(db, COLLECTION_ID);
     expect(record).not.toBeNull();
     expect(ids).toContain(record?.id);
+  });
+});
+
+describe("query hardening", () => {
+  beforeAll(async () => {
+    for (const id of [77, 78]) {
+      await db.insert(collections).values({ id, apiId: 1, slug: `odd-${id}`, name: "Odd", schema: "[]", createdAt: 1, updatedAt: 1 });
+    }
+  });
+
+  const search = (qs: string) => runQuery(db, COLLECTION_ID, parseQuery(new URLSearchParams(qs), schema), schema);
+
+  test("treats % and _ as literal characters", async () => {
+    expect((await search("text_contains=%25")).total).toBe(0);
+    expect((await search("author_contains=Ada_Lovelace")).total).toBe(0);
+    expect((await search("q=%25")).total).toBe(0);
+  });
+
+  test("rejects a value that cannot be compared with its column", () => {
+    expect(() => parseQuery(new URLSearchParams("year_lt=soon"), schema)).toThrow(/year/);
+  });
+
+  test("bounds filters, in-lists, search text and offsets", () => {
+    const parse = (qs: string) => () => parseQuery(new URLSearchParams(qs), schema);
+    expect(parse(Array.from({ length: 21 }, (_, i) => `year_ne=${i}`).join("&"))).toThrow(/filters/);
+    expect(parse(`year_in=${Array.from({ length: 101 }, (_, i) => i).join(",")}`)).toThrow(/values/);
+    expect(parse(`q=${"x".repeat(201)}`)).toThrow(/characters/);
+    expect(parse("offset=99999999")).toThrow(/offset/i);
+  });
+
+  test("a column whose name ends in an operator suffix can still be matched", () => {
+    const spec = parseQuery(new URLSearchParams("price_gt=5"), [{ name: "price_gt", type: "number" }]);
+    expect(spec.filters).toEqual([{ field: "price_gt", op: "eq", value: 5 }]);
+  });
+
+  test("reads columns whose names contain JSON path syntax", async () => {
+    const odd: ColumnSchema[] = [{ name: "a.b[0]", type: "string" }];
+    const inserted = await db.insert(records).values({
+      collectionId: 77, data: JSON.stringify({ "a.b[0]": "hit" }), seq: 0, createdAt: 1, updatedAt: 1,
+    });
+    const spec = buildQuery({ filters: [{ field: "a.b[0]", op: "eq", value: "hit" }] }, odd);
+    expect((await runQuery(db, 77, spec, odd)).data).toEqual([{ id: Number(inserted.lastInsertRowid), "a.b[0]": "hit" }]);
+  });
+
+  test("a stored `id` field cannot impersonate the record id", async () => {
+    const inserted = await db.insert(records).values({
+      collectionId: 78, data: JSON.stringify({ id: 1, name: "x" }), seq: 0, createdAt: 1, updatedAt: 1,
+    });
+    const id = Number(inserted.lastInsertRowid);
+    expect(await getById(db, 78, id)).toEqual({ id, source_id: 1, name: "x" });
+  });
+
+  test("structured queries reject unknown fields instead of returning everything", () => {
+    expect(() => buildQuery({ filters: [{ field: "auther", op: "eq", value: "x" }] }, schema)).toThrow(/auther/);
+    expect(() => buildQuery({ sort: [{ field: "nope" }] }, schema)).toThrow(/nope/);
+    expect(buildQuery({ limit: 5000 }, schema).limit).toBe(100);
   });
 });

@@ -2,18 +2,15 @@
 
 **Paste data. Get a fancy API.**
 
-Fancy turns a table you paste, a CSV you drop, or a declarative YAML/JSON
-file into a live, queryable REST API in minutes — filtering, sorting,
-pagination, and full-text search included, with an OpenAPI doc generated for
-free. It started from a simple problem: an app with nowhere to store its
-data shouldn't need a backend project to get one. Every API also gets an
-[MCP](https://modelcontextprotocol.io) endpoint, so an AI agent can read and
-write records the same way a person edits a spreadsheet — no custom
-integration code required. Self-hostable with one `docker compose up`.
+Fancy turns a table you paste or a CSV you upload into a queryable REST API,
+with filtering, sorting, pagination, search and an OpenAPI document. APIs are
+private until you publish them. AI agents such as T3 Code can build and edit
+them over [MCP](https://modelcontextprotocol.io) or HTTP, using tokens that
+allow only what you choose. It runs on your own machine or server, on SQLite.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 ![Built with Next.js](https://img.shields.io/badge/Next.js-15-black)
-![Drizzle ORM](https://img.shields.io/badge/Drizzle-SQLite-informational)
+![SQLite](https://img.shields.io/badge/SQLite-libsql-informational)
 ![pnpm workspaces](https://img.shields.io/badge/pnpm-workspaces-yellow)
 
 Repo: [github.com/carmelosantana/fancy-api](https://github.com/carmelosantana/fancy-api)
@@ -22,95 +19,144 @@ Repo: [github.com/carmelosantana/fancy-api](https://github.com/carmelosantana/fa
 
 ## Screenshots
 
-**Dashboard** — your APIs, at a glance.
-![Fancy admin dashboard listing APIs with record and request counters](apps/web/public/shots/dashboard.png)
+**Dashboard**
+![Fancy admin dashboard listing APIs with their visibility and counts](docs/screenshots/dashboard-day.png)
 
-**Create an API** — paste a table, get a schema.
-![Create-an-API form with a pasted table ready to submit](apps/web/public/shots/create.png)
+**Create an API from a table**
+![New API form previewing a pasted table and its column types](docs/screenshots/create-day.png)
 
-**Instant success** — live endpoints, a write token, ready to use.
-![Success panel showing a freshly created API's live endpoints](apps/web/public/shots/success.png)
+**Give an agent scoped access**
+![Access page choosing what a token can do and on which APIs](docs/screenshots/access-day.png)
 
-**Query playground** — build a filtered request and see the response.
-![Query playground building a filtered request and showing the JSON response](apps/web/public/shots/playground.png)
+**Try a query**
+![Query playground showing a filtered request and its JSON response](docs/screenshots/playground-day.png)
 
 ## Install
 
 ### Docker (recommended)
 
 ```bash
-cp .env.example .env
+cp .env.example .env    # then set ADMIN_PASSWORD, at least 12 characters
 make up
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and log in with the
-`ADMIN_PASSWORD` from your `.env` (defaults to `change-me` — change it before
-exposing this beyond your own machine).
+Open [http://localhost:3000](http://localhost:3000) and sign in with that
+password. There is no default password. Fancy listens on localhost only unless
+you set `BIND_ADDRESS`.
 
-The container seeds a demo API, `hello-tony`, on first start. Try it:
+The first start adds a public demo API:
 
 ```bash
 curl http://localhost:3000/api/hello-tony/quotes/random
 ```
 
-```bash
-make logs   # follow the web service
-make down   # stop the stack (data persists in the fancy-data volume)
-```
+`make logs` follows the server, and `make down` stops it and keeps your data.
 
-### Local dev
+### Local development
 
 ```bash
-make install   # pnpm install
-make seed      # populate the hello-tony demo against ./data/app.db
-make dev       # next dev on http://localhost:3000
+make dev
 ```
 
-### Deploying somewhere else
+This installs dependencies, adds the demo to `./data/app.db` and starts Next.js
+on localhost. Unless you set `ADMIN_PASSWORD`, a password for that session is
+printed in the terminal.
 
-Running Dokploy or Coolify (or anything Docker-based)? See
-[Deploy on Dokploy / Coolify](#deploy-on-dokploy--coolify) below.
+### On a server
 
-## The four ways to create an API
+See [Deploy on Dokploy / Coolify](#deploy-on-dokploy--coolify). To keep the data
+on another machine, see [Remote database](#remote-database).
 
-From `/admin/new`, pick one:
+## Creating an API
 
-1. **Paste table** — paste tab- or comma-separated rows (e.g. straight out
-   of a spreadsheet); Fancy infers column names and types.
-2. **Upload CSV** — drop a `.csv` file.
-3. **Paste CSV** — paste raw CSV text.
-4. **Import declarative file** — paste a YAML or JSON spec that fully
-   describes the api, its collection(s), and their schema + records.
+Choose **New API** in the admin, then paste a table, upload a CSV or import a
+spec. Fancy works out each column's type and shows you before storing anything.
+Values that a number would corrupt, such as ZIP codes with a leading zero, stay
+text. A column called `id` becomes `source_id`, because `id` is the record's own.
 
-A minimal declarative file looks like this:
+A spec is a portable copy of an API: its columns and records, but never its
+tokens or visibility.
 
 ```yaml
 slug: hello-tony
-name: Hello Tony Quotes
+name: Hello Tony
 collections:
   - slug: quotes
     name: Quotes
     schema:
       - { name: author, type: string }
-      - { name: text, type: string }
       - { name: year, type: number }
-      - { name: topic, type: string }
     records:
-      - author: Winston Churchill
-        text: "Success is not final, failure is not fatal: it is the courage to continue that counts."
-        year: 1941
-        topic: perseverance
+      - { author: Winston Churchill, year: 1941 }
 ```
 
-`schema[].type` is one of `string`, `number`, `boolean`, `date`. Any api can
-be exported back to this same shape from its detail page — the declarative
-file is a portable import/export format, not the runtime store (see
-[Architecture](#architecture)).
+A column's `type` is `string`, `number`, `boolean` or `date`.
+
+## Drive it from T3 Code or another agent
+
+1. In the admin, open **Access** and create a token. Pick what it can do, which
+   APIs it covers and when it expires.
+2. Add an MCP server to your agent with the URL `http://localhost:3000/api/mcp`
+   and the header `Authorization: Bearer <token>`.
+
+In T3 Code that is an MCP server entry with those two values. Other clients take:
+
+```json
+{
+  "mcpServers": {
+    "fancy": {
+      "type": "http",
+      "url": "http://localhost:3000/api/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+An agent only sees the tools its token allows:
+
+| Scope | Tools |
+|---|---|
+| `records:read` | `list_apis`, `describe_api`, `query_records`, `get_record` |
+| `records:write` | `insert_records`, `update_record`, `import_table` |
+| `records:delete` | `delete_record`, and replacing a table's contents |
+| `apis:write` | `create_api`, `update_api`, and adding collections or columns |
+| `apis:publish` | `set_api_visibility` |
+| `apis:delete` | `delete_api` |
+
+Creating APIs needs a token that covers all APIs. To hold any token to a single
+API, use `/api/mcp/{api}`.
+
+**Over HTTP**, every tool is also a call with the same arguments:
+
+```bash
+curl http://localhost:3000/api/_manage/call/insert_records \
+  -H "Authorization: Bearer $FANCY_TOKEN" -H "Content-Type: application/json" \
+  -d '{"api": "books", "collection": "items", "records": [{"title": "Dune", "year": 1965}]}'
+```
+
+`GET /api/_manage/export/{api}?format=yaml` downloads a spec, and
+`POST /api/_manage/import` loads one (`?overwrite=true` replaces an existing API).
+
+## Security
+
+- APIs start private. Reading one needs a token with `records:read`.
+- Tokens are stored hashed, shown once, limited to chosen scopes and APIs, and
+  can expire or be revoked. Only the signed-in admin can create them.
+- Changes appear under **Access**, along with attempts by a token to go beyond its
+  scopes. Record contents are never logged.
+- Sign-in attempts are limited. Behind a reverse proxy, set
+  `TRUSTED_PROXY_HOPS` so the limit applies per client.
+- Anonymous reads of public APIs are not rate limited. Do that in your proxy.
+
+Upgrading from an earlier version? Back up your database, then read
+[what changes](docs/superpowers/specs/2026-12-30-secure-core-design.md#upgrading).
 
 ## Query syntax
 
-Every collection gets a read API at `/api/{api}/{collection}`, plus
-`/{id}`, `/random`, and an OpenAPI document at `/api/{api}/openapi.json`.
+Every collection can be read at `/api/{api}/{collection}`, plus `/{id}` and
+`/random`, with an OpenAPI document at `/api/{api}/openapi.json`. For a private
+API, add `-H "Authorization: Bearer <token>"`.
 Responses are shaped `{ data, meta: { total, limit, offset } }` (a single
 object, no `meta`, for `/{id}` and `/random`).
 
@@ -149,52 +195,17 @@ curl "http://localhost:3000/api/hello-tony/quotes/1"
 curl "http://localhost:3000/api/hello-tony/openapi.json"
 ```
 
-## Writing data with AI agents (MCP)
-
-Every api gets a write-capable [MCP](https://modelcontextprotocol.io)
-endpoint at `/api/mcp/{api}`, served over Streamable HTTP. Read-only tools
-work without a token; the four mutating tools require the api's write token,
-sent as `Authorization: Bearer <writeToken>`. The token is shown once when
-the api is created and can be rotated from its detail page in `/admin` at
-any time.
-
-```json
-{
-  "mcpServers": {
-    "hello-tony": {
-      "url": "http://localhost:3000/api/mcp/hello-tony",
-      "headers": {
-        "Authorization": "Bearer <writeToken>"
-      }
-    }
-  }
-}
-```
-
-Tools exposed:
-
-| Tool | Requires token | Description |
-|---|---|---|
-| `list_records` | No | Paginated list of a collection's records |
-| `get_record` | No | Fetch one record by id |
-| `query_records` | No | Filter, sort, and free-text search |
-| `insert_record` | Yes | Insert a single record |
-| `insert_records` | Yes | Insert multiple records at once |
-| `update_record` | Yes | Shallow-merge a patch into a record by id |
-| `delete_record` | Yes | Delete a record by id |
-
 ## Self-hosting
 
 - **Persistence** — the sqlite database lives at `DATABASE_PATH` inside the
   container (default `/data/app.db`), backed by the named `fancy-data`
   Docker volume. `make down` stops the stack without touching it; `make
   clean` deletes it (with a confirmation prompt).
-- **Admin password** — set `ADMIN_PASSWORD` in `.env` before first start.
-  Fancy has a single admin credential, no multi-user accounts (v1).
-- **Ports** — the container listens on `3000`; the compose file maps it to
-  `3000` on the host. Change the left side of the `ports:` mapping in
-  `docker-compose.yml` to use a different host port.
-- **Seeding** — `SEED_ON_START=1` (the default) seeds the `hello-tony` demo
+- **Admin password** — set `ADMIN_PASSWORD`, at least 12 characters. Changing it
+  signs everyone out.
+- **Address** — `WEB_PORT` and `BIND_ADDRESS` choose where the app is published
+  on the host. The default is `127.0.0.1:3000`.
+- **Seeding** — `SEED_ON_START=1` (the default with Compose) seeds the `hello-tony` demo
   on every start; it's idempotent, so this is safe to leave on. Set it to
   `0` for a blank instance.
 
@@ -226,30 +237,22 @@ service as-is.
 
 1. Set the same environment variables (below) on the `web` service.
 2. Map your domain to service `web`, container port `3000`.
-3. The `ports:` mapping in `docker-compose.yml` (`${WEB_PORT:-3000}:3000`)
-   is there for local `docker compose up` convenience — on a PaaS the
-   platform's reverse proxy talks to the container directly over its
-   internal network, so publishing a host port is usually unnecessary and
-   can conflict with other stacks. The domain/proxy feature is what
-   actually exposes the app publicly; the `fancy-data` named volume still
-   provides the persistent `/data` mount either way.
+3. The `ports:` mapping publishes the app on localhost for local use. A PaaS
+   proxy reaches the container over its internal network instead.
 
-### Required environment
+### Environment
 
 | Variable | Required | Notes |
 |---|---|---|
-| `ADMIN_PASSWORD` | Yes | The single admin login for `/admin` and the management API. |
-| `SESSION_SECRET` | **Yes, for anything beyond a demo** | HMAC key signing the admin session cookie. Without it the app generates a random secret per process, so **every redeploy logs everyone out**. Generate one with: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
-| `SEED_ON_START` | No | `1` (default) seeds the `hello-tony` demo API on start, idempotently. Set `0` for a blank instance. |
-| `DATABASE_PATH` | No | Defaults to `/data/app.db`. Only change this if you also change where the persistent volume is mounted — it must always point inside that volume. |
+| `ADMIN_PASSWORD` | Yes | At least 12 characters. Without it nobody can sign in. |
+| `TRUSTED_PROXY_HOPS` | Recommended | `1` behind Traefik, Caddy or nginx, so sign-in limits apply per client. Add one for each further proxy, such as Cloudflare. The proxy must set `X-Forwarded-Host` itself, and nothing else may reach Fancy's port directly. |
+| `SEED_ON_START` | No | `1` adds the public `hello-tony` demo if it is missing. On in `docker-compose.yml`, off for a plain Dockerfile app. |
+| `DATABASE_PATH` | No | Defaults to `/data/app.db`. Keep it inside the persistent volume. |
 
 ### HTTPS note
 
-Session cookies are marked `Secure` in production, so the app must be served
-over HTTPS — the browser will silently drop the cookie otherwise and login
-won't persist. Both Dokploy and Coolify default to a Traefik + Let's Encrypt
-domain setup that handles this for you; if you instead hit the app over
-plain HTTP by bare IP, expect to be logged out on every navigation.
+The session cookie is only sent over HTTPS (or to localhost), so sign-in does
+not work over plain HTTP by IP address. Dokploy and Coolify set up HTTPS for you.
 
 ### Scaling note
 
@@ -257,115 +260,35 @@ Fancy's storage is a single sqlite file (via libsql), not a networked
 database — run **one instance only**. Multiple replicas pointed at the same
 `/data` volume will corrupt or race on writes.
 
-## Deploy on Vercel (with self-hosted libsql)
+## Remote database
 
-Vercel's filesystem is ephemeral (no persistent `/data` volume), so the
-Docker/local-file mode above doesn't apply there. Instead, Fancy can connect
-to a **remote libsql database** — the same SQLite engine, just reached over
-HTTP(S) instead of a local file. The query builder, repo, ingest, and MCP
-layers don't change at all; only the connection does.
-
-### 1. Run a libsql server somewhere reachable over HTTPS
-
-`sqld` (the libsql server) is a single lightweight process — self-host it on
-any small always-on VPS (or use a hosted libsql provider like Turso). This
-repo includes `docker-compose.sqld.yml` for the self-hosted route:
+Instead of a local file, Fancy can use a remote libsql server: a hosted one such
+as Turso, or your own `sqld` from `docker-compose.sqld.yml`:
 
 ```bash
 docker compose -f docker-compose.sqld.yml up -d
 ```
 
-By default it listens with **no auth** (fine for a private network or while
-wiring things up) on the host port `8899`. For a production deploy, put it
-behind a TLS-terminating reverse proxy and enable JWT auth — see the
-commented `SQLD_AUTH_JWT_KEY` guidance in that compose file — so you can
-connect with a `libsql://` URL + bearer token instead of plain `http://`.
-
-### 2. Configure the Vercel project
-
-This is a pnpm monorepo (`apps/web` + `packages/core`). The simplest setup:
-
-- In the Vercel project's **Settings → General → Root Directory**, set it to
-  **`apps/web`**. Vercel auto-detects Next.js there and installs the pnpm
-  workspace from the repo root on its own (it walks up to find
-  `pnpm-workspace.yaml`), so `packages/core` is resolved correctly without
-  any extra build-command overrides.
-- If you'd rather not use the Root Directory setting (e.g. you want to keep
-  deploying from the repo root for some other reason), a minimal
-  `vercel.json` at the repo root with `"buildCommand": "pnpm --filter web
-  build"` and `"outputDirectory": "apps/web/.next"` (plus `"installCommand":
-  "pnpm install"`) achieves the same thing — but Root Directory is less to
-  maintain, so this repo doesn't ship one.
-
-### 3. Required environment variables
+It starts with **no auth** and is reachable from its own machine only. Anyone who
+can reach it can read and rewrite everything, so before opening it up, put it
+behind a TLS reverse proxy and turn on JWT auth as described in that file.
 
 | Variable | Notes |
 |---|---|
-| `DATABASE_URL` | The remote libsql URL, e.g. `libsql://your-host` (or `http://your-host:8899` for the no-auth dev setup above). |
-| `DATABASE_AUTH_TOKEN` | The JWT/token for that database. Leave unset for the no-auth dev setup. |
-| `ADMIN_PASSWORD` | Same as the Docker deploy — the single admin login. |
-| `SESSION_SECRET` | Same as the Docker deploy — set this or every redeploy invalidates sessions. |
+| `DATABASE_URL` | Such as `libsql://your-host`, or `http://127.0.0.1:8899` for `sqld` on the same machine. Replaces `DATABASE_PATH`. |
+| `DATABASE_AUTH_TOKEN` | That database's token. Leave unset without auth. |
 
-Vercel serves everything over HTTPS by default, so the `Secure` session
-cookie (see AGENTS.md) works out of the box — no HTTPS caveat to manage here
-like the bare-IP case in the Dokploy/Coolify section above.
-
-### 4. Seed once
-
-Unlike the Docker image (which can seed on every container start), a
-Vercel deployment has no "on start" hook against a remote DB. Seed it once
-from your machine, pointed at the same database:
-
-```bash
-DATABASE_URL=libsql://your-host DATABASE_AUTH_TOKEN=your-token pnpm seed
-```
-
-### Honesty check / things to confirm on your own deploy
-
-- The **local-file mode is completely unaffected** by any of this — nothing
-  above changes `DATABASE_PATH` behavior, Docker, or `make up`.
-- `next.config.ts`'s `output: "standalone"` is harmless on Vercel — Vercel
-  builds Next.js natively and ignores `standalone` output, so no config
-  change is needed there.
-- `middleware.ts` runs on the Node.js runtime (`runtime: "nodejs"`) because
-  `lib/auth.ts` uses `node:crypto`, which the default Edge middleware
-  runtime doesn't support. This *should* work unmodified on Vercel, but
-  Node-runtime middleware has had a narrower rollout than Edge middleware —
-  **this hasn't been verified against an actual Vercel deployment**, so
-  confirm `/admin` and `/api/_manage/*` auth still gate correctly on your
-  first deploy.
-- No Vercel deploy was performed as part of this change — the config above
-  is written correct-by-construction from Vercel's documented monorepo
-  behavior, not verified against a live deployment.
+To add the demo API to it, run `pnpm seed` with the same two variables.
 
 ## Architecture
 
-Monorepo, two packages:
+- **`packages/core`** is the engine: parsing, storage, queries, tokens, the
+  authorization service and the MCP server. It does not depend on Next.js.
+- **`apps/web`** is the Next.js app: the admin, the read API, the management API
+  and the MCP endpoint. `/` opens the admin. Fancy's website is not in this repo.
 
-- **`packages/core`** — the engine: ingest (CSV/paste/declarative-file
-  parsing + type inference), the generic JSON-column record store, the
-  query builder, the declarative import/export spec, and the MCP tool
-  definitions. Framework-agnostic and meant to be reusable outside this
-  Next.js app.
-- **`apps/web`** — the Next.js (App Router) binding: the admin builder UI,
-  the public read API, the management API, and the MCP HTTP route.
-
-**Storage today is SQLite** (via `drizzle-orm/libsql` + `@libsql/client`) —
-the query layer is built directly on SQLite's `json_extract`. It runs either
-as a **local file** (`DATABASE_PATH`, the Docker/localhost default) or
-against a **remote libsql database** (`DATABASE_URL` + `DATABASE_AUTH_TOKEN`
-— a self-hosted `sqld` or Turso, for ephemeral-FS hosts like Vercel; see
-[Deploy on Vercel](#deploy-on-vercel-with-self-hosted-libsql) above) — it's
-the same engine and protocol either way, so nothing downstream changes.
-**Postgres is a roadmap item**, not a working option yet (see
-`docker-compose.yml`'s commented-out `db` service and the design spec
-below); switching backends will need query-layer changes, not just a
-connection string.
-
-The declarative file (YAML/JSON) is a **portable import/export** format for
-moving an api's shape + data in and out of Fancy. The database is the
-runtime source of truth — the file is a snapshot, not something Fancy reads
-from at request time.
+Data lives in SQLite, as a local file or on a remote libsql server. Run one
+instance only.
 
 ## Development
 
@@ -375,7 +298,7 @@ from at request time.
 | `make dev` | Seed the local DB, then run `next dev` |
 | `make build` | Production build (`next build`) |
 | `make test` | Unit tests (Vitest) |
-| `make e2e` | Playwright end-to-end suite |
+| `make e2e` | Build, then run the Playwright end-to-end suite |
 | `make seed` | Populate the `hello-tony` demo against the local DB |
 | `make typecheck` | Typecheck every workspace package |
 | `make up` | Build (if needed) and start the Docker stack |
@@ -389,18 +312,13 @@ Run `make` (or `make help`) to print this from the terminal.
 
 ## Testing
 
-- **Unit** (`make test` / `pnpm test`) — 99 Vitest tests over
-  `packages/core` and `apps/web`: ingest/type-inference, the query builder,
-  the record repo, spec import/export, auth token handling, and the MCP
-  tool definitions.
-- **End-to-end** (`make e2e` / `pnpm e2e`) — 8 Playwright specs driving the
-  real app: creating an api from a pasted table, the query playground, MCP
-  round-trips, and more.
+`make test` runs the unit and route tests, and `make e2e` drives a production
+build with a browser and a real MCP client against a temporary database.
 
 ## Contributing
 
 Design constraints and the decisions behind them live in [AGENTS.md](AGENTS.md) —
-read it before making changes (~~human~~ or agent).
+read it before making changes.
 
 ## License
 

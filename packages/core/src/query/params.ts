@@ -1,17 +1,23 @@
-import type { ColumnSchema, ColumnType } from "../ingest/infer";
+import { invalid } from "../errors";
+import type { ColumnSchema } from "../ingest/columns";
+import { parseBoolean, parseNumber } from "../ingest/infer";
+import { LIMITS } from "../limits";
 
-export type Op = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains" | "in";
+export const OPS = ["eq", "ne", "gt", "gte", "lt", "lte", "contains", "in"] as const;
+export type Op = (typeof OPS)[number];
+
+type Scalar = string | number | boolean;
 
 export interface Filter {
   field: string;
   op: Op;
-  value: unknown;
+  value: Scalar | Scalar[];
 }
 
 export interface QuerySpec {
   filters: Filter[];
   sort: { field: string; dir: "asc" | "desc" }[];
-  /** `sort=random` requests a random ordering (ORDER BY RANDOM()); takes precedence over `sort`. */
+  /** `sort=random` takes precedence over field sorts. */
   random?: boolean;
   limit: number;
   offset: number;
@@ -19,106 +25,111 @@ export interface QuerySpec {
 }
 
 const RESERVED_PARAMS = new Set(["sort", "limit", "offset", "q"]);
-const DEFAULT_LIMIT = 25;
-const MAX_LIMIT = 100;
+const OP_SUFFIX = /^(.+)_(gt|gte|lt|lte|ne|contains|in)$/;
 
-const SUFFIX_RE = /^(.+)_(gt|gte|lt|lte|ne|contains|in)$/;
-
-const TRUE_VALUES = new Set(["true", "yes"]);
-const BOOLEAN_VALUES = new Set(["true", "false", "yes", "no"]);
-
-function coerceScalar(raw: string, type: ColumnType): unknown {
-  const trimmed = raw.trim();
-  if (type === "number") {
-    const n = Number(trimmed);
-    return Number.isFinite(n) ? n : trimmed;
+function comparable(raw: unknown, column: ColumnSchema): Scalar {
+  if (typeof raw !== "string" && typeof raw !== "number" && typeof raw !== "boolean") {
+    throw invalid(`Filter on ${column.name} needs a text, number or boolean value`);
   }
-  if (type === "boolean") {
-    const lower = trimmed.toLowerCase();
-    if (BOOLEAN_VALUES.has(lower)) return TRUE_VALUES.has(lower);
-    return trimmed;
+  if (column.type === "number") {
+    const value = typeof raw === "number" ? raw : parseNumber(String(raw).trim());
+    if (value === null || !Number.isFinite(value)) throw invalid(`${column.name} is a number column`);
+    return value;
   }
-  // date and string are compared as-is (ISO date strings sort/compare correctly as text)
-  return trimmed;
+  if (column.type === "boolean") {
+    const value = typeof raw === "boolean" ? raw : parseBoolean(String(raw).trim());
+    if (value === null) throw invalid(`${column.name} is a true/false column`);
+    return value;
+  }
+  // ISO dates compare correctly as text.
+  return typeof raw === "string" ? raw.trim() : String(raw);
 }
 
-export function parseQuery(params: URLSearchParams, schema: ColumnSchema[]): QuerySpec {
-  const schemaByName = new Map(schema.map((c) => [c.name, c]));
-
-  const spec: QuerySpec = {
-    filters: [],
-    sort: [],
-    limit: DEFAULT_LIMIT,
-    offset: 0,
-  };
-
-  const sortParam = params.get("sort");
-  if (sortParam) {
-    const segments = sortParam
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    // `random` (optionally with a leading `-`) requests a random ordering. It is
-    // not a schema field, so recognise it before the field-name filter drops it.
-    const isRandom = (s: string) => s.replace(/^-/, "").toLowerCase() === "random";
-    if (segments.some(isRandom)) {
-      spec.random = true;
-    }
-
-    spec.sort = segments
-      .filter((s) => !isRandom(s))
-      .map((s) =>
-        s.startsWith("-")
-          ? { field: s.slice(1), dir: "desc" as const }
-          : { field: s, dir: "asc" as const },
-      )
-      .filter((s) => schemaByName.has(s.field));
+function toFilter(column: ColumnSchema, op: Op, raw: unknown): Filter {
+  if (op === "in") {
+    const values = Array.isArray(raw) ? raw : [raw];
+    if (values.length > LIMITS.inValues) throw invalid(`${column.name}: at most ${LIMITS.inValues} values`);
+    return { field: column.name, op, value: values.map((value) => comparable(value, column)) };
   }
-
-  const limitParam = params.get("limit");
-  if (limitParam !== null) {
-    const n = Number(limitParam);
-    if (Number.isFinite(n) && n > 0) {
-      spec.limit = Math.min(Math.floor(n), MAX_LIMIT);
-    }
+  if (op === "contains") {
+    if (typeof raw !== "string") throw invalid(`${column.name}: contains needs text`);
+    return { field: column.name, op, value: raw.trim() };
   }
+  return { field: column.name, op, value: comparable(raw, column) };
+}
 
-  const offsetParam = params.get("offset");
-  if (offsetParam !== null) {
-    const n = Number(offsetParam);
-    if (Number.isFinite(n) && n >= 0) {
-      spec.offset = Math.floor(n);
-    }
-  }
-
-  const qParam = params.get("q");
-  if (qParam) {
-    spec.q = qParam;
-  }
-
-  for (const [key, rawValue] of params.entries()) {
-    if (RESERVED_PARAMS.has(key)) continue;
-
-    let field = key;
-    let op: Op = "eq";
-
-    const match = key.match(SUFFIX_RE);
-    if (match) {
-      field = match[1] as string;
-      op = match[2] as Op;
-    }
-
-    const column = schemaByName.get(field);
-    if (!column) continue; // unknown field: ignore silently
-
-    const value =
-      op === "in"
-        ? rawValue.split(",").map((v) => coerceScalar(v, column.type))
-        : coerceScalar(rawValue, column.type);
-
-    spec.filters.push({ field, op, value });
-  }
-
+function checkBounds(spec: QuerySpec): QuerySpec {
+  if (spec.filters.length > LIMITS.filters) throw invalid(`At most ${LIMITS.filters} filters`);
+  if (spec.q && spec.q.length > LIMITS.searchLength) throw invalid(`Search text: at most ${LIMITS.searchLength} characters`);
+  if (spec.offset > LIMITS.offset) throw invalid(`Offset can be at most ${LIMITS.offset}`);
   return spec;
+}
+
+function pageSize(limit: number | undefined): number {
+  return limit !== undefined && Number.isFinite(limit) && limit >= 1
+    ? Math.min(Math.floor(limit), LIMITS.pageSize)
+    : LIMITS.defaultPageSize;
+}
+
+function pageOffset(offset: number | undefined): number {
+  return offset !== undefined && Number.isFinite(offset) && offset >= 0 ? Math.floor(offset) : 0;
+}
+
+/** URL form, for the REST API. Parameters that are not columns are ignored, so clients can add their own. */
+export function parseQuery(params: URLSearchParams, columns: ColumnSchema[]): QuerySpec {
+  const byName = new Map(columns.map((column) => [column.name, column]));
+  const sort = (params.get("sort") ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => ({ field: part.replace(/^-/, ""), dir: part.startsWith("-") ? ("desc" as const) : ("asc" as const) }));
+  const isRandom = (field: string) => field.toLowerCase() === "random" && !byName.has(field);
+
+  const filters: Filter[] = [];
+  for (const [key, value] of params) {
+    if (RESERVED_PARAMS.has(key)) continue;
+    const exact = byName.get(key);
+    const [, field, op] = OP_SUFFIX.exec(key) ?? [];
+    const column = exact ?? byName.get(field ?? "");
+    if (!column) continue;
+    const effective = exact ? "eq" : (op as Op);
+    filters.push(toFilter(column, effective, effective === "in" ? value.split(",") : value));
+  }
+
+  return checkBounds({
+    filters,
+    sort: sort.filter(({ field }) => byName.has(field)),
+    ...(sort.some(({ field }) => isRandom(field)) ? { random: true } : {}),
+    limit: pageSize(params.has("limit") ? Number(params.get("limit")) : undefined),
+    offset: pageOffset(params.has("offset") ? Number(params.get("offset")) : undefined),
+    ...(params.get("q") ? { q: params.get("q")! } : {}),
+  });
+}
+
+export interface QueryInput {
+  filters?: { field: string; op?: Op; value: unknown }[];
+  sort?: { field: string; direction?: "asc" | "desc" }[];
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/**
+ * Structured form, for agents. A misspelled field is an error here: silently
+ * ignoring it would return every record and look like a valid answer.
+ */
+export function buildQuery(input: QueryInput, columns: ColumnSchema[]): QuerySpec {
+  const byName = new Map(columns.map((column) => [column.name, column]));
+  const column = (field: string) => {
+    const found = byName.get(field);
+    if (!found) throw invalid(`Unknown field ${JSON.stringify(field.slice(0, 64))}. Fields are: ${[...byName.keys()].join(", ")}`);
+    return found;
+  };
+  return checkBounds({
+    filters: (input.filters ?? []).map(({ field, op = "eq", value }) => toFilter(column(field), op, value)),
+    sort: (input.sort ?? []).map(({ field, direction = "asc" }) => ({ field: column(field).name, dir: direction })),
+    limit: pageSize(input.limit),
+    offset: pageOffset(input.offset),
+    ...(input.search ? { q: input.search } : {}),
+  });
 }

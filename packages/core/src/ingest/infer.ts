@@ -1,83 +1,60 @@
-export type ColumnType = "string" | "number" | "boolean" | "date";
+import { invalid } from "../errors";
+import { LIMITS } from "../limits";
+import { isIsoDate, type ColumnSchema, type ColumnType } from "./columns";
 
-export interface ColumnSchema {
-  name: string;
-  type: ColumnType;
+const BOOLEANS = new Map([["true", true], ["yes", true], ["false", false], ["no", false]]);
+
+/** Plain decimal notation only: no leading zeros or signs that would be lost, such as in ZIP codes or phone numbers. */
+const DECIMAL = /^-?(0|[1-9]\d*)?(\.\d+)?([eE][+-]?\d+)?$/;
+
+/** Parses a cell as a number, or returns null if that would change what it says. */
+export function parseNumber(text: string): number | null {
+  if (!/\d/.test(text) || !DECIMAL.test(text)) return null;
+  const value = Number(text);
+  if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) return null;
+  return value;
 }
 
-const BOOLEAN_VALUES = new Set(["true", "false", "yes", "no"]);
-const TRUE_VALUES = new Set(["true", "yes"]);
-
-// YYYY-MM-DD optionally followed by a time component (T or space separated).
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
-
-function isNumeric(value: string): boolean {
-  if (value.trim() === "") return false;
-  return Number.isFinite(Number(value));
+export function parseBoolean(text: string): boolean | null {
+  return BOOLEANS.get(text.toLowerCase()) ?? null;
 }
 
-function isBoolean(value: string): boolean {
-  return BOOLEAN_VALUES.has(value.trim().toLowerCase());
-}
+/** Own properties only: a column may be called `toString`. */
+const cell = (row: Record<string, string>, name: string) => (Object.hasOwn(row, name) ? row[name] : undefined);
 
-function isIsoDate(value: string): boolean {
-  return ISO_DATE_RE.test(value.trim());
-}
+const filled = (value: string | undefined): value is string => value !== undefined && value.trim() !== "";
 
-export function inferColumns(rows: Record<string, string>[]): ColumnSchema[] {
-  const keys = new Set<string>();
-  for (const row of rows) {
-    for (const key of Object.keys(row)) {
-      keys.add(key);
-    }
-  }
-
-  const columns: ColumnSchema[] = [];
-  for (const name of keys) {
-    const values = rows
-      .map((row) => row[name])
-      .filter((v): v is string => v !== undefined && v !== null && v.trim() !== "");
-
-    columns.push({ name, type: inferColumnType(values) });
-  }
-  return columns;
-}
-
-function inferColumnType(values: string[]): ColumnType {
+function inferType(values: string[]): ColumnType {
   if (values.length === 0) return "string";
-  if (values.every(isNumeric)) return "number";
-  if (values.every(isBoolean)) return "boolean";
-  if (values.every(isIsoDate)) return "date";
+  if (values.every((v) => parseNumber(v.trim()) !== null)) return "number";
+  if (values.every((v) => parseBoolean(v.trim()) !== null)) return "boolean";
+  if (values.every((v) => isIsoDate(v.trim()))) return "date";
   return "string";
 }
 
-export function coerceRow(
-  row: Record<string, string>,
-  schema: ColumnSchema[],
-): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  for (const column of schema) {
-    const raw = row[column.name];
-    if (raw === undefined || raw === null || raw.trim() === "") {
-      result[column.name] = null;
-      continue;
-    }
-
-    switch (column.type) {
-      case "number":
-        result[column.name] = Number(raw);
-        break;
-      case "boolean":
-        result[column.name] = TRUE_VALUES.has(raw.trim().toLowerCase());
-        break;
-      case "date":
-        result[column.name] = raw.trim();
-        break;
-      case "string":
-      default:
-        result[column.name] = raw;
-        break;
-    }
+export function inferColumns(rows: Record<string, string>[]): ColumnSchema[] {
+  const names = new Set<string>();
+  for (const row of rows) {
+    for (const name of Object.keys(row)) names.add(name);
+    // Checked while collecting: the next step looks at every row once per column.
+    if (names.size > LIMITS.columns) throw invalid(`A table can have at most ${LIMITS.columns} columns`);
   }
-  return result;
+  return [...names].map((name) => ({ name, type: inferType(rows.map((row) => cell(row, name)).filter(filled)) }));
+}
+
+/** Converts one row of text cells to typed values. Blank cells become null. */
+export function coerceRow(row: Record<string, string>, columns: ColumnSchema[]): Record<string, unknown> {
+  return Object.fromEntries(columns.map((column) => [column.name, coerceCell(cell(row, column.name), column)]));
+}
+
+function coerceCell(raw: string | undefined, column: ColumnSchema): unknown {
+  if (!filled(raw)) return null;
+  if (column.type === "string") return raw;
+  const text = raw.trim();
+  const value =
+    column.type === "number" ? parseNumber(text) : column.type === "boolean" ? parseBoolean(text) : isIsoDate(text) ? text : null;
+  if (value === null) {
+    throw invalid(`${JSON.stringify(text.slice(0, 40))} does not fit column ${column.name}, which holds ${column.type} values`);
+  }
+  return value;
 }

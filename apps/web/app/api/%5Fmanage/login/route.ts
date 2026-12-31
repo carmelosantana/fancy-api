@@ -1,20 +1,15 @@
-import { NextResponse } from "next/server";
-import { checkPassword, createSession, SESSION_COOKIE, SESSION_COOKIE_OPTIONS } from "@/lib/auth";
+import { FancyError, LIMITS } from "@app/core";
+import { signIn } from "@/lib/auth";
+import { assertSameOrigin } from "@/lib/requestOrigin";
+import { openRoute, readText, seeOther } from "@/lib/routes";
 
-export async function POST(req: Request) {
-  let body: unknown;
+export const POST = openRoute(async (request) => {
+  assertSameOrigin(request);
   try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    const form = new URLSearchParams(await readText(request, LIMITS.loginBodyBytes));
+    return seeOther("/admin", await signIn(request, form.get("password") ?? ""));
+  } catch (error) {
+    if (error instanceof FancyError) return seeOther(`/login?error=${error.code}`);
+    throw error;
   }
-
-  const password = (body as { password?: unknown } | null)?.password;
-  if (typeof password !== "string" || !checkPassword(password)) {
-    return NextResponse.json({ error: "Invalid password" }, { status: 401 });
-  }
-
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set(SESSION_COOKIE, createSession(), SESSION_COOKIE_OPTIONS);
-  return res;
-}
+});

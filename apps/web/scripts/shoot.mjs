@@ -1,108 +1,77 @@
 #!/usr/bin/env node
 /**
- * Captures product screenshots for the landing page's "See it in action"
- * gallery against a *running* instance of the app (see the task runbook in
- * `.superpowers/sdd/homepage-deploy-report.md` for the exact boot sequence
- * this expects — a freshly seeded DB, `ADMIN_PASSWORD` matching this
- * process's env, and the server already answering on `BASE_URL`).
+ * Retakes the product screenshots in docs/screenshots/ from a running, freshly
+ * seeded instance:
  *
- * Usage:
- *   ADMIN_PASSWORD=shots-pass BASE_URL=http://127.0.0.1:3599 node apps/web/scripts/shoot.mjs
- *
- * Writes PNGs to apps/web/public/shots/:
- *   dashboard.png   - /admin, hello-tony card with settled counters
- *   create.png      - /admin/new, filled form just before submit
- *   success.png     - the success panel right after creating the API
- *   playground.png  - the new API's detail page, query playground section
+ *   ADMIN_PASSWORD=… BASE_URL=http://127.0.0.1:3000 node apps/web/scripts/shoot.mjs
  */
 import { chromium } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import path from "node:path";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = path.resolve(__dirname, "..", "public", "shots");
+const { ADMIN_PASSWORD, BASE_URL = "http://127.0.0.1:3000" } = process.env;
+if (!ADMIN_PASSWORD) throw new Error("Set ADMIN_PASSWORD");
 
-const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:3599";
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+const SAMPLES = [
+  ["Trail conditions", "trail\tmiles\topen\tchecked\nBreakneck Ridge\t3.2\tyes\t2026-12-27\nMount Beacon\t4.4\tyes\t2026-12-28\nStorm King\t2.5\tno\t2026-12-28"],
+  ["Farm stands", "stand,town,zip,open_from,cash_only\nMaple Lane,Newburgh,12550,2026-05-01,yes\nOrchard Hill,Cornwall,12518,2026-06-15,no"],
+  ["Ferry times", "from,to,leaves,minutes,runs_on_sunday\nNewburgh,Beacon,06:45,10,no\nBeacon,Newburgh,07:00,10,no\nNewburgh,Beacon,07:15,10,no"],
+  ["Tool library", "tool,copies,out,due\nPost hole digger,2,1,2027-01-04\nTile saw,1,0,\nOrbital sander,4,2,2027-01-09"],
+  ["Reading list", "title,author,year,finished\nThe Dispossessed,Ursula K. Le Guin,1974,yes\nPiranesi,Susanna Clarke,2020,no"],
+];
 
-if (!ADMIN_PASSWORD) {
-  console.error("[shoot] ADMIN_PASSWORD env var is required.");
-  process.exit(1);
-}
-
-async function main() {
-  await mkdir(OUT_DIR, { recursive: true });
-
-  const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({
-    baseURL: BASE_URL,
-    viewport: { width: 1440, height: 900 },
-    deviceScaleFactor: 2,
-    colorScheme: "dark",
-  });
-  const page = await context.newPage();
-
-  try {
-    // --- Log in through the real /login form -----------------------------
-    console.log(`[shoot] logging in at ${BASE_URL}/login`);
-    await page.goto("/login");
-    await page.getByLabel(/admin password/i).fill(ADMIN_PASSWORD);
-    await page.getByRole("button", { name: /sign in/i }).click();
-    await page.waitForURL(/\/admin$/, { timeout: 15_000 });
-
-    // --- 1. Dashboard ------------------------------------------------------
-    console.log("[shoot] dashboard.png");
-    await page.goto("/admin");
-    const helloTonyCard = page.getByTestId("api-card-hello-tony");
-    await helloTonyCard.waitFor({ state: "visible", timeout: 15_000 });
-    // StatCounter animates from 0 up to the real value over ~900ms — wait
-    // past that so we never freeze a mid-count transient in the screenshot.
-    await page.waitForTimeout(1400);
-    await page.screenshot({ path: path.join(OUT_DIR, "dashboard.png") });
-
-    // --- 2. Create form (filled, before submit) ---------------------------
-    console.log("[shoot] create.png");
-    await page.goto("/admin/new");
-    const apiName = `Fun Crew ${Date.now()}`;
-    await page.getByTestId("api-name-input").fill(apiName);
-    const table = [
-      "name\trole\tpower",
-      "Rex\tTank\t9000",
-      "Mia\tMage\t7500",
-      "Kai\tRogue\t8200",
-    ].join("\n");
-    await page.getByTestId("table-paste-textarea").fill(table);
-    // Let the preview table render before we screenshot the filled form.
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(OUT_DIR, "create.png") });
-
-    // --- 3. Submit -> success panel ----------------------------------------
-    console.log("[shoot] success.png");
-    await page.getByTestId("create-api-submit").click();
-    const successPanel = page.getByTestId("create-success-panel");
-    await successPanel.waitFor({ state: "visible", timeout: 15_000 });
-    // Give the confetti burst a moment to appear on screen.
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: path.join(OUT_DIR, "success.png") });
-
-    // --- 4. API detail -> query playground ----------------------------------
-    console.log("[shoot] playground.png");
-    await page.getByRole("link", { name: /view api details/i }).click();
-    await page.waitForURL(/\/admin\/apis\/.+/, { timeout: 15_000 });
-    const playgroundSection = page.getByTestId("query-playground-section");
-    await playgroundSection.waitFor({ state: "visible", timeout: 15_000 });
-    await playgroundSection.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: path.join(OUT_DIR, "playground.png") });
-
-    console.log(`[shoot] done — screenshots written to ${OUT_DIR}`);
-  } finally {
-    await browser.close();
+const shots = fileURLToPath(new URL("../../../docs/screenshots/", import.meta.url));
+const browser = await chromium.launch();
+const page = await browser.newPage({ baseURL: BASE_URL, viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
+const open = async (path) => {
+  await page.goto(path);
+  await page.waitForLoadState("networkidle");
+};
+/** Saves the page by day and by night. */
+const shoot = async (name, height = 860, width = 1280) => {
+  for (const [part, colorScheme] of [["day", "light"], ["night", "dark"]]) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.screenshot({ path: `${shots}${name}-${part}.png`, clip: { x: 0, y: 0, width, height } });
   }
-}
+};
+const fillForm = async ([name, table]) => {
+  await open("/admin/new");
+  await page.getByTestId("api-name-input").fill(name);
+  await page.getByTestId("table-paste-textarea").fill(table);
+  await page.getByTestId("table-preview").waitFor();
+};
 
-main().catch((err) => {
-  console.error("[shoot] failed:", err);
-  process.exit(1);
-});
+try {
+  await open("/login");
+  await page.getByLabel(/admin password/i).fill(ADMIN_PASSWORD);
+  await page.getByRole("button", { name: /sign in/i }).click();
+  await page.waitForURL(/\/admin$/);
+
+  for (const sample of SAMPLES.toReversed()) {
+    await fillForm(sample);
+    if (sample === SAMPLES[0]) await shoot("create");
+    await page.getByTestId("create-api-submit").click();
+    await page.waitForURL(/\/admin\/apis\//);
+  }
+
+  await open("/admin");
+  await shoot("dashboard", 640);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shoot("dashboard-phone", 650, 390);
+  await page.setViewportSize({ width: 1280, height: 860 });
+
+  await open("/admin/access?api=trail-conditions");
+  await page.getByLabel("Name", { exact: true }).fill("T3 Code");
+  await page.getByRole("button", { name: "Edit records" }).click();
+  await shoot("access");
+
+  await open("/admin/apis/hello-tony");
+  const playground = page.getByTestId("query-playground-section");
+  await playground.getByRole("button", { name: "Add filter" }).click();
+  await playground.getByPlaceholder("value").fill("Maya Angelou");
+  await playground.getByTestId("filter-playground-send").click();
+  await playground.getByText("HTTP 200").waitFor();
+  await playground.evaluate((section) => scrollTo(0, section.getBoundingClientRect().top + scrollY - 24));
+  await shoot("playground");
+} finally {
+  await browser.close();
+}

@@ -32,6 +32,12 @@ describe("inferColumns", () => {
     expect(inferColumns(rows)).toEqual([{ name: "note", type: "string" }]);
   });
 
+  test("keeps values a number would corrupt as text", () => {
+    for (const value of ["01234", "12345678901234567890", "0x10", "+15551234567"]) {
+      expect(inferColumns([{ v: value }])).toEqual([{ name: "v", type: "string" }]);
+    }
+  });
+
   test("infers union of keys across rows", () => {
     const rows: Record<string, string>[] = [{ a: "1" }, { b: "2" }];
     const cols = inferColumns(rows).sort((x, y) => x.name.localeCompare(y.name));
@@ -58,6 +64,18 @@ describe("coerceRow", () => {
     expect(typeof coerced.active).toBe("boolean");
     expect(coerced.name).toBe("Ada");
     expect(coerced.published).toBe("2024-01-05");
+  });
+
+  test("refuses a cell that does not fit its column", () => {
+    expect(() => coerceRow({ age: "old" }, [{ name: "age", type: "number" }])).toThrow(/age/);
+    expect(() => coerceRow({ on: "maybe" }, [{ name: "on", type: "boolean" }])).toThrow(/on/);
+  });
+
+  test("inherited object members are not mistaken for cells", () => {
+    const rows = [{ toString: "x" }, { other: "1" }] as unknown as Record<string, string>[];
+    const columns = inferColumns(rows);
+    expect(columns).toEqual([{ name: "toString", type: "string" }, { name: "other", type: "number" }]);
+    expect(coerceRow(rows[1]!, columns)).toEqual({ toString: null, other: 1 });
   });
 
   test("missing/empty cells become null", () => {
