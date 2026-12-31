@@ -1,0 +1,31 @@
+{
+  "node": {
+    "version": "24.24.0",
+    "linux-x64": {
+      "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz",
+      "sha256": "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17"
+    },
+    "darwin-arm64": {
+      "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-darwin-arm64.tar.xz",
+      "sha256": "b44dda7ea8b483f634fc68905757ce3f75f20a52467d748a12dfc364eb605960"
+    }
+  },
+  "appimage": {
+    "tauri/AppRun-x86_64": {
+      "url": "https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64",
+      "sha256": "f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f"
+    },
+    "tauri/linuxdeploy-07333c6-x86_64/linuxdeploy-07333c6-x86_64.AppImage": {
+      "url": "https://github.com/tauri-apps/binary-releases/releases/download/linuxdeploy-07333c6/linuxdeploy-x86_64.AppImage",
+      "sha256": "36a2d7e274d12e1050d0e9ecfe11d339ed54720b2bec464c286d53f8b07f5c62"
+    },
+    "tauri/linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage": {
+      "url": "https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-x86_64.AppImage",
+      "sha256": "992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3"
+    },
+    "runtime-x86_64": {
+      "url": "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64",
+      "sha256": "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+    }
+  }
+}

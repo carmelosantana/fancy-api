@@ -1,0 +1,28 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Fancy",
+  "mainBinaryName": "fancy",
+  "version": "../../../package.json",
+  "identifier": "com.carmelosantana.fancy",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "windows": [],
+    "security": {
+      "capabilities": [],
+      "csp": "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "category": "DeveloperTool",
+    "publisher": "Carmelo Santana",
+    "copyright": "Carmelo Santana",
+    "license": "AGPL-3.0-only",
+    "licenseFile": "../../../LICENSE",
+    "homepage": "https://github.com/carmelosantana/fancy-api",
+    "shortDescription": "Paste data, get a fancy API",
+    "longDescription": "Turns tables into APIs that run on your own computer, with scoped access for AI agents over MCP.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns"],
+    "resources": { "../build/server/": "server/", "../build/LICENSES.txt": "LICENSES.txt" }
+  }
+}

@@ -13,7 +13,7 @@ export { LIMITS } from "./limits";
 export { handleMcpRequest } from "./mcp/server";
 export { openApiDocument } from "./openapi";
 export { OPERATIONS, runOperation } from "./operations";
-export { ensureDbDir, findRepoRoot, resolveDbConfig } from "./paths";
+export { ensureDbDir, findRepoRoot, resolveDbUrl } from "./paths";
 export { getById, randomRecord, runQuery } from "./query/build";
 export { parseQuery, type Op } from "./query/params";
 export { seedHelloTony } from "./seed";

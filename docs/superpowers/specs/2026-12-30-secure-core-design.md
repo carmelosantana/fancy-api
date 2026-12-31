@@ -42,7 +42,7 @@
 | Badges and confetti | Removed | A v1 non-goal that had crept in |
 | Website | Removed; `/` opens the admin | It gets a home of its own, so this repo is only the app |
 | Look | The website's colors, type and bow tie, by day and night | The admin and its website should read as one thing. Each column type has one color everywhere |
-| Vercel | Instructions removed; remote databases still work | Never tested there, and limits kept in memory don't hold across its instances |
+| Storage | One local SQLite file. Remote libsql servers and the way to run on Vercel are gone | A second way to store data doubled what had to be right, for nobody who asked. One file is easy to back up, move and open with other tools |
 
 ## Upgrading
 
@@ -55,13 +55,14 @@ Migrations run once at start, in one transaction. Back up the database first.
 - Old read keys are cleared from the tables, but traces can remain in unused parts of the database file and in backups.
 - A data column called `id` becomes `source_id`, or `source_id_2` and so on if that is taken.
 - The old version let agents store fields that were not in the schema. They are kept, but an export containing them is rejected on import until the schema lists them.
+- A database on a libsql server (`DATABASE_URL`) has to be copied to a SQLite file first. Until then requests fail and the log says why. Starting on an empty file would look like lost data.
 - `SESSION_SECRET` is no longer used. `ADMIN_PASSWORD` must be at least 12 characters.
 - The old `request_log` table is summarized into daily counts and left in place, unused.
 - MCP tools changed: `list_records` and `insert_record` are covered by `query_records` and `insert_records`, and arguments are named `api` instead of `apiSlug`.
 
 ## Known limits
 
-- Rate limits are in memory. They fit the single-instance design and are only best effort on serverless hosts.
+- Rate limits are in memory. They fit the single-instance design and start over with the server.
 - Without `TRUSTED_PROXY_HOPS`, all clients share one sign-in budget, so someone guessing can delay the admin's sign-in. Existing sessions are unaffected.
 - Anonymous reads of public APIs are not rate limited. Use the reverse proxy for that.
 - An export is built in memory, so a very large API needs enough of it. Records changed during an export may appear as they were before or after.
@@ -85,3 +86,12 @@ Daybreak Blue (`gpt-6.1-sol`) reviewed the rewrite by reading the code. Every de
 | Low | Read keys with characters such as `.` or `+` were refused | Any visible ASCII is accepted |
 
 While fixing these, a table with thousands of distinct column names was found to block the server for seconds. It is now refused while columns are being collected.
+
+It then reviewed the desktop app:
+
+| Severity | Finding | Answer |
+|---|---|---|
+| High | The Mac account that builds could run code as the one that signs | The build comes from GitHub, is signed by checksum with a script from GitHub, and is never run by the signer |
+| Medium | While Fancy is closed, another account on the computer can answer at its address and collect tokens | Accepted and documented. Preventing it needs a certificate that every agent trusts |
+| Low | Test commands were kept out of releases only by a check after the build | Such a release does not compile |
+| Low | The buttons of the app's own page also worked from Fancy's pages | They count only while the server is not running |

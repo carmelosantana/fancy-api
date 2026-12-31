@@ -1,0 +1,11 @@
+{
+  "name": "desktop",
+  "private": true,
+  "scripts": {
+    "bundle": "node scripts/prepare.mjs && node scripts/bundle.mjs",
+    "e2e": "node scripts/prepare.mjs && node scripts/bundle.mjs --e2e && node e2e/run.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

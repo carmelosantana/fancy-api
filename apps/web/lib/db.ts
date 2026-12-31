@@ -1,12 +1,12 @@
-import { ensureDbDir, ensureSchema, getDb, resolveDbConfig, type Db } from "@app/core";
+import { ensureDbDir, ensureSchema, getDb, resolveDbUrl, type Db } from "@app/core";
 
 /** Next bundles each route separately; `globalThis` is what they share, so there is one connection per process. */
 const shared = globalThis as typeof globalThis & { __fancyDb?: Promise<Db> };
 
 async function open(): Promise<Db> {
-  const { url, authToken } = resolveDbConfig();
+  const url = resolveDbUrl();
   ensureDbDir(url);
-  const connection = getDb(url, authToken);
+  const connection = getDb(url);
   await ensureSchema(connection);
   return connection;
 }

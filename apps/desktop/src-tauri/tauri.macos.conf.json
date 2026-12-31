@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "targets": ["app"],
+    "macOS": {
+      "minimumSystemVersion": "13.5",
+      "files": { "MacOS/fancy-server": "../build/fancy-server", "Frameworks/libsql.node": "../build/libsql.node" }
+    }
+  }
+}

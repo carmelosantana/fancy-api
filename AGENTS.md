@@ -6,6 +6,8 @@ Guardrails for anyone (human or agent) changing Fancy. Why things are this way:
 ## Architecture
 - This repo is the app: the API, the MCP server and their admin. The website lives elsewhere, and `/` opens the admin.
 - **`packages/core`** holds all logic and knows nothing about Next.js. **`apps/web`** is a thin binding.
+- **`apps/desktop`** is a Tauri shell that starts `apps/web` with its own Node.js and shows it in a window.
+  It holds no logic of Fancy's own. Read [its README](apps/desktop/README.md) before changing it.
 - `service/` is the only way to reach data on a caller's behalf. Every function takes a `Caller` and
   authorizes before it reads or writes. `store/` is plain SQL and trusts its arguments, so call it
   only from `service/`.
@@ -32,9 +34,19 @@ Guardrails for anyone (human or agent) changing Fancy. Why things are this way:
 - **Migrations** are append-only. Never edit one that has shipped.
 - **Dependencies:** no native builds. Lockfile changes need a reason; see `pnpm-workspace.yaml`.
 
+## Desktop app
+- `FANCY_DESKTOP=1` is for the desktop app only. It drops `Secure` from the session cookie, so it must also
+  keep answering only `127.0.0.1` and `localhost` on its own port.
+- **The page gets no access to the app:** no Tauri commands, plugins or capabilities. The buttons on the
+  shell's own page are links, handled in `navigation.rs`.
+- The server gets only the environment variables listed in `server.rs`.
+- Everything a build downloads is in `scripts/downloads.json`, with its checksum. Crates are at least two weeks old.
+- The Mac app is signed by a person, from a build made on GitHub. `mac/sign.sh` runs nothing of that build.
+- The port stays the same between starts. Agents are set up with it.
+
 ## Storage and queries
-- `apis → collections → records(data JSON)`, in SQLite through `@libsql/client`: a local file
-  (`DATABASE_PATH`) or a remote libsql server (`DATABASE_URL` + `DATABASE_AUTH_TOKEN`). One instance only.
+- `apis → collections → records(data JSON)`, in one SQLite file (`DATABASE_PATH`) through
+  `@libsql/client`. One instance only, and no other kind of database.
 - The list envelope is `{ data, meta: { total, limit, offset } }`. `limit` defaults to 25, at most 100.
 - REST ignores unknown query parameters. The structured MCP query rejects unknown fields.
 - `id` always means the record's own id. Reserved slugs: `_manage`, `mcp`, `openapi.json`.
@@ -48,5 +60,7 @@ Guardrails for anyone (human or agent) changing Fancy. Why things are this way:
 
 ## Before you ship
 - `pnpm test`, `pnpm typecheck` and `pnpm e2e` pass. `pnpm e2e` builds first and uses a temporary database.
+- If the desktop app or what it shows changed: `cargo test` in `apps/desktop/src-tauri`
+  (after `node scripts/prepare.mjs` in `apps/desktop`), and `pnpm desktop:e2e`.
 - A deployment needs a persistent `/data` volume and HTTPS.
 - License: **AGPL-3.0**.

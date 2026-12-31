@@ -40,6 +40,10 @@ export function findRepoRoot(startDir: string = process.cwd()): string {
  * See module docblock for the resolution rules.
  */
 export function resolveDbUrl(startDir?: string): string {
+  // Earlier versions could use a libsql server. Starting on an empty file instead would look like lost data.
+  if (/^(libsql|https?|wss?):/.test(process.env.DATABASE_URL ?? "")) {
+    throw new Error("DATABASE_URL is set, but Fancy no longer uses a database server. Copy that database to a SQLite file, name it in DATABASE_PATH and unset DATABASE_URL.");
+  }
   const envPath = process.env.DATABASE_PATH;
   // An absolute DATABASE_PATH is used as-is and never needs a workspace
   // root, so skip the findRepoRoot() walk entirely in that case. This
@@ -56,37 +60,10 @@ export function resolveDbUrl(startDir?: string): string {
   return `file:${join(repoRoot, "data", "app.db")}`;
 }
 
-/** Matches a remote libsql/HTTP(S)/WebSocket URL — anything that isn't a local file. */
-const REMOTE_URL_RE = /^(libsql|https?|wss?):\/\//;
-
-/**
- * Resolve the DB connection config shared by the web app and the seed
- * script: either a **remote** libsql database or the existing **local file** (localhost + Docker).
- *
- * Precedence:
- *  - `DATABASE_URL` set and remote-shaped (`libsql://`, `http(s)://`,
- *    `ws(s)://`) → remote mode: `{ url: DATABASE_URL, authToken:
- *    DATABASE_AUTH_TOKEN }`. This is how you point Fancy at a self-hosted
- *    `sqld` (or Turso) instance — see `docker-compose.sqld.yml` and the
- *    README's "Remote database" section.
- *  - Otherwise → local file mode, unchanged: `{ url: resolveDbUrl(startDir) }`.
- *
- * `DATABASE_PATH` and `DATABASE_URL` are mutually exclusive in practice: set
- * `DATABASE_URL` for remote, leave it unset (optionally set `DATABASE_PATH`)
- * for local file.
- */
-export function resolveDbConfig(startDir?: string): { url: string; authToken?: string } {
-  const remoteUrl = process.env.DATABASE_URL;
-  if (remoteUrl && REMOTE_URL_RE.test(remoteUrl)) {
-    return { url: remoteUrl, authToken: process.env.DATABASE_AUTH_TOKEN };
-  }
-  return { url: resolveDbUrl(startDir) };
-}
-
 /**
  * Creates the database file and its directory if they do not exist yet,
  * readable by their owner only. Existing files keep their permissions.
- * No-op for remote and in-memory databases.
+ * No-op for in-memory databases.
  */
 export function ensureDbDir(url: string): void {
   const path = url.startsWith("file:") ? url.slice("file:".length) : "";

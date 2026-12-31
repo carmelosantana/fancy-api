@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Fancy</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <img src="bowtie.svg" alt="" width="96" height="96" />
+    <!-- The app shows one of these by its id. The links go to the app: see src-tauri/src/navigation.rs. -->
+    <main id="busy">
+      <h1>Another program has Fancy's address</h1>
+      <p>Quit that program and try again. Or give Fancy a new address, and change it in your agents too.</p>
+      <p class="actions"><a class="main" href="/retry">Try again</a> <a href="/new-address">Use a new address</a></p>
+    </main>
+    <main id="stopped">
+      <h1>Fancy stopped</h1>
+      <p>Your data is safe. If it happens again, <code>fancy.log</code> in the data folder says why.</p>
+      <p class="actions"><a class="main" href="/retry">Start again</a> <a href="/data-folder">Show data folder</a></p>
+    </main>
+    <main id="starting">
+      <h1>Starting Fancy</h1>
+    </main>
+  </body>
+</html>

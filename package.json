@@ -1,6 +1,6 @@
 {
   "name": "declarative-api-platform",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "packageManager": "pnpm@11.29.1+sha512.c13adfdbf6ba9addb9714ca4dc9538819d49c16ed3f142ff1d509c259df825378f6884aa6c673b0c67ded5d08e7ca5e052393a4d638f72ef3981472989836c73",
   "scripts": {
@@ -10,7 +10,9 @@
     "build": "pnpm --filter web build",
     "seed": "tsx scripts/seed.ts",
     "seed:bundle": "esbuild scripts/seed.ts --bundle --platform=node --format=cjs --external:@libsql/client --external:libsql --outfile=dist/seed.cjs",
-    "e2e": "pnpm build && pnpm --filter web exec playwright test"
+    "e2e": "pnpm build && pnpm --filter web exec playwright test",
+    "desktop": "pnpm build && pnpm --filter desktop bundle",
+    "desktop:e2e": "pnpm build && pnpm --filter desktop e2e"
   },
   "dependencies": {
     "@app/core": "workspace:*"
